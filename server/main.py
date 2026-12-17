@@ -169,7 +169,11 @@ def heartbeat(hb: Heartbeat):
                 sms.send(contacts_of(c, hb.user_id),
                          f"TrackHER: {hb.name}'s phone is back online. "
                          f"Location: {maps_link(hb.lat, hb.lon)}")
-    return {"ok": True}
+        alert_open = c.execute(
+            "SELECT 1 FROM incidents WHERE user_id=? AND type!='lost_contact' AND status!='resolved'",
+            (hb.user_id,)).fetchone() is not None
+    # The phone uses alert_open to clear its alert once the control room resolves it.
+    return {"ok": True, "alert_open": alert_open}
 
 
 @app.get("/api/live")
@@ -268,16 +272,15 @@ def alert(a: Alert):
                 (a.user_id, a.type, a.stage, "open", a.lat, a.lon, a.zone, now, now))
             inc_id = cur.lastrowid
             add_event(c, inc_id, f"Stage {a.stage}: {label}.")
-        if a.sms_sent:
-            add_event(c, inc_id, "SMS sent to contacts from her phone.")
-        else:
-            # Her phone could not send SMS (no balance / no signal): gateway sends it instead.
-            name = a.name or "TrackHER user"
-            text = (f"TrackHER {'EMERGENCY' if a.stage >= 2 else 'ALERT'}: {name} may need help. "
-                    f"Location: {maps_link(a.lat, a.lon)} "
-                    f"at {time.strftime('%I:%M %p', time.localtime(now))}.")
-            add_event(c, inc_id, "Her phone could not send SMS. Gateway SMS: "
-                      + sms.send(contacts_of(c, a.user_id), text))
+        add_event(c, inc_id, "Her phone: SMS " + ("sent from her SIM." if a.sms_sent
+                                                  else "could NOT be sent (no balance / blocked)."))
+        # Second, independent path: the control-room gateway always sends its own copy,
+        # so the family is informed even if her SIM failed.
+        name = a.name or "TrackHER user"
+        text = (f"TrackHER Control Room: {'EMERGENCY' if a.stage >= 2 else 'ALERT'} for {name}. "
+                f"Location: {maps_link(a.lat, a.lon)} "
+                f"at {time.strftime('%I:%M %p', time.localtime(now))}.")
+        add_event(c, inc_id, "Gateway SMS: " + sms.send(contacts_of(c, a.user_id), text))
     return {"ok": True, "incident_id": inc_id}
 
 

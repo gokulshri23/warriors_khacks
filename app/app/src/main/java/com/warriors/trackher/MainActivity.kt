@@ -78,6 +78,8 @@ fun HomeScreen() {
     var alertStage by remember { mutableStateOf(prefs.alertStage) }
     var alertStatus by remember { mutableStateOf(prefs.alertStatus) }
     var safePin by remember { mutableStateOf("") }
+    var riskText by remember { mutableStateOf(prefs.riskStatus) }
+    var presses by remember { mutableStateOf(prefs.powerPresses.toString()) }
 
     // Refresh the status line every second.
     LaunchedEffect(Unit) {
@@ -87,6 +89,7 @@ fun HomeScreen() {
             protecting = prefs.protecting
             alertStage = prefs.alertStage
             alertStatus = prefs.alertStatus
+            riskText = prefs.riskStatus
             delay(1000)
         }
     }
@@ -113,6 +116,7 @@ fun HomeScreen() {
             style = MaterialTheme.typography.titleMedium)
         Text("Current zone: $zoneText")
         Text(statusText, style = MaterialTheme.typography.bodySmall)
+        Text(riskText, style = MaterialTheme.typography.bodySmall)
 
         // ----- active alert: she can cancel with her PIN -----
         if (alertStage > 0) {
@@ -149,12 +153,17 @@ fun HomeScreen() {
         OutlinedTextField(value = duressPin, onValueChange = { duressPin = it.filter(Char::isDigit).take(6) },
             label = { Text("Duress PIN (looks like cancel, sends silent alert)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = presses, onValueChange = { presses = it.filter(Char::isDigit).take(1) },
+            label = { Text("Power-button presses for silent alert (3-8)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth())
         Button(onClick = {
             if (normalPin.length < 4 || duressPin.length < 4 || normalPin == duressPin) {
                 Toast.makeText(context, "PINs must be 4-6 digits and different", Toast.LENGTH_LONG).show()
             } else {
                 prefs.name = name; prefs.contacts = contacts; prefs.serverUrl = server
                 prefs.normalPin = normalPin; prefs.duressPin = duressPin
+                prefs.powerPresses = presses.toIntOrNull() ?: 4
+                presses = prefs.powerPresses.toString()
                 Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
             }
         }) { Text("Save") }
@@ -183,6 +192,10 @@ fun HomeScreen() {
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                 containerColor = androidx.compose.ui.graphics.Color(0xFFDC2626)),
             modifier = Modifier.fillMaxWidth()) { Text("SOS (silent)") }
+        OutlinedButton(onClick = {
+            AlertManager.resetForDemo(context)
+            Toast.makeText(context, "Alert state reset", Toast.LENGTH_SHORT).show()
+        }, modifier = Modifier.fillMaxWidth()) { Text("Demo: reset alert state") }
 
         Spacer(Modifier.height(8.dp))
         if (!protecting) {

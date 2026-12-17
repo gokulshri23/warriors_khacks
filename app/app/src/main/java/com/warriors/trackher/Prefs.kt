@@ -72,4 +72,23 @@ class Prefs(context: Context) {
     var alertStatus: String
         get() = p.getString("alert_status", "") ?: ""
         set(v) = p.edit().putString("alert_status", v).apply()
+
+    // ---------- Phase 4 ----------
+    var riskStatus: String
+        get() = p.getString("risk_status", "Risk Points: 0") ?: ""
+        set(v) = p.edit().putString("risk_status", v).apply()
+    /** How many quick power-button presses send the silent alert (must not clash with the phone's own SOS). */
+    var powerPresses: Int
+        get() = p.getInt("power_presses", 4)
+        set(v) = p.edit().putInt("power_presses", v.coerceIn(3, 8)).apply()
+    var lowBatterySent: Boolean
+        get() = p.getBoolean("low_battery_sent", false)
+        set(v) = p.edit().putBoolean("low_battery_sent", v).apply()
+    /** Server messages that failed (no internet), sent again when the connection is back. */
+    var queue: String
+        get() = p.getString("queue", "[]") ?: "[]"
+        set(v) = p.edit().putString("queue", v).apply()
+    var alertAt: Long
+        get() = p.getLong("alert_at", 0L)
+        set(v) = p.edit().putLong("alert_at", v).apply()
 }

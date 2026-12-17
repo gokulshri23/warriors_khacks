@@ -42,6 +42,7 @@ class TrackerService : Service(), LocationListener {
     private var lastLocation: Location? = null
     private var lastZone: Zone? = null
     private var lastSentAt = 0L
+    private lateinit var sensors: SafetySensors
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -54,6 +55,7 @@ class TrackerService : Service(), LocationListener {
         super.onCreate()
         prefs = Prefs(this)
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+        sensors = SafetySensors(this) { lastZone }
         createChannel()
         val n = buildNotification("Starting…")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -66,6 +68,7 @@ class TrackerService : Service(), LocationListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         prefs.protecting = true
         startLocationUpdates()
+        sensors.start()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
         return START_STICKY
@@ -73,6 +76,7 @@ class TrackerService : Service(), LocationListener {
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
+        sensors.stop()
         try { locationManager.removeUpdates(this) } catch (_: Exception) {}
         network.shutdown()
         super.onDestroy()
@@ -102,6 +106,7 @@ class TrackerService : Service(), LocationListener {
             old.provider == LocationManager.GPS_PROVIDER && location.time - old.time < 20_000) return
         lastLocation = location
         prefs.saveLocation(location.latitude, location.longitude, location.time)
+        sensors.onLocation(location)
         tick()
     }
 
@@ -117,6 +122,7 @@ class TrackerService : Service(), LocationListener {
 
     private fun tick() {
         AlertManager.tick(this)  // Stage 1 → Stage 2 after 2 minutes without cancel
+        sensors.tick()
         val loc = lastLocation ?: run {
             updateNotification("Waiting for location…")
             return
@@ -160,7 +166,14 @@ class TrackerService : Service(), LocationListener {
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.outputStream.use { it.write(body.toByteArray()) }
                 val code = conn.responseCode
+                val reply = if (code == 200) conn.inputStream.bufferedReader().use { it.readText() } else ""
                 conn.disconnect()
+                if (code == 200) {
+                    AlertManager.flushQueue(this)
+                    // Control room resolved the alert → clear it on the phone too
+                    val alertOpen = try { JSONObject(reply).optBoolean("alert_open", true) } catch (_: Exception) { true }
+                    if (!alertOpen) AlertManager.clearIfResolved(this)
+                }
                 if (code == 200) "Heartbeat OK at $time (${zone.label})"
                 else "Server answered $code at $time"
             } catch (e: Exception) {

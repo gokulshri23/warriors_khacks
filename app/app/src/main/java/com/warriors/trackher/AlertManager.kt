@@ -13,6 +13,7 @@ import android.os.Looper
 import android.telephony.SmsManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -87,6 +88,7 @@ object AlertManager {
         prefs.alertStage = 1
         prefs.alertType = type
         prefs.stage1At = System.currentTimeMillis()
+        prefs.alertAt = System.currentTimeMillis()
         val text = "TrackHER ALERT: ${name(prefs)} did not answer a safety check and may need help. " +
             "Location: ${link(prefs)} at ${now()}."
         sendSmsAndReport(ctx, type, 1, text)
@@ -97,6 +99,7 @@ object AlertManager {
         val prefs = Prefs(ctx)
         if (prefs.alertStage >= 2) return
         prefs.alertStage = 2
+        prefs.alertAt = System.currentTimeMillis()
         prefs.alertType = type
         val text = "TrackHER EMERGENCY: ${name(prefs)} needs help now. " +
             "Location: ${link(prefs)} at ${now()}. Control room informed."
@@ -109,6 +112,27 @@ object AlertManager {
         if (prefs.alertStage == 1 && System.currentTimeMillis() - prefs.stage1At >= STAGE2_AFTER_MS) {
             raiseStage2(context, prefs.alertType.ifBlank { "no_reply" })
         }
+    }
+
+    /** Server says no alert is open (control room resolved it): clear the phone's alert state. */
+    fun clearIfResolved(context: Context) {
+        val prefs = Prefs(context)
+        if (prefs.alertStage > 0 && System.currentTimeMillis() - prefs.alertAt > 60_000 &&
+            JSONArray(prefs.queue).length() == 0) {
+            prefs.alertStage = 0
+            prefs.alertType = ""
+            prefs.alertStatus = "Alert closed by control room"
+        }
+    }
+
+    /** Demo only: clear the alert state on the phone without sending any SMS. */
+    fun resetForDemo(context: Context) {
+        val prefs = Prefs(context)
+        prefs.alertStage = 0
+        prefs.alertType = ""
+        prefs.alertStatus = "Reset (demo)"
+        checkInDeadline = 0L
+        timeoutTask?.let { main.removeCallbacks(it) }
     }
 
     /** She entered her NORMAL PIN while an alert is active. */
@@ -124,7 +148,7 @@ object AlertManager {
         val body = JSONObject().put("user_id", prefs.userId).toString()
         worker.execute {
             sendSms(ctx, numbers, text)
-            post(prefs.serverUrl + "/api/alert/cancel", body)
+            postOrQueue(ctx, prefs.serverUrl + "/api/alert/cancel", body)
         }
     }
 
@@ -146,9 +170,9 @@ object AlertManager {
                 .put("sms_sent", smsOk)
                 .put("contacts", prefs.contacts)
                 .toString()
-            val serverOk = post(prefs.serverUrl + "/api/alert", body)
+            val serverOk = postOrQueue(ctx, prefs.serverUrl + "/api/alert", body)
             prefs.alertStatus = "Stage $stage (${now()}): SMS ${if (smsOk) "sent" else "FAILED"}, " +
-                "server ${if (serverOk) "informed" else "NOT reached"}"
+                "server ${if (serverOk) "informed" else "offline - queued"}"
         }
     }
 
@@ -167,6 +191,52 @@ object AlertManager {
         } catch (e: Exception) {
             false
         }
+    }
+
+    /** Posts to the server; if there is no connection, keeps it in a queue (T23). */
+    private fun postOrQueue(ctx: Context, url: String, json: String): Boolean {
+        val ok = post(url, json)
+        if (!ok) synchronized(this) {
+            val prefs = Prefs(ctx)
+            val q = JSONArray(prefs.queue)
+            q.put(JSONObject().put("url", url).put("body", json))
+            prefs.queue = q.toString()
+        }
+        return ok
+    }
+
+    /** Called after a successful heartbeat: sends everything that waited offline (T25). */
+    fun flushQueue(context: Context) {
+        val ctx = context.applicationContext
+        worker.execute {
+            synchronized(this) {
+                val prefs = Prefs(ctx)
+                val q = JSONArray(prefs.queue)
+                if (q.length() == 0) return@synchronized
+                val left = JSONArray()
+                for (i in 0 until q.length()) {
+                    val item = q.getJSONObject(i)
+                    if (!post(item.getString("url"), item.getString("body"))) left.put(item)
+                }
+                prefs.queue = left.toString()
+            }
+        }
+    }
+
+    /** T26: phone is being powered off. Runs in the few seconds Android gives us. */
+    fun lastGasp(context: Context) {
+        val prefs = Prefs(context)
+        val text = "TrackHER: ${name(prefs)}'s phone is being switched off. " +
+            "Last location: ${link(prefs)} at ${now()}."
+        sendSms(context, contacts(prefs), text)
+    }
+
+    /** T27: battery almost empty. */
+    fun lowBattery(context: Context, percent: Int) {
+        val prefs = Prefs(context)
+        val text = "TrackHER: ${name(prefs)}'s phone battery is at $percent%. " +
+            "Last location: ${link(prefs)} at ${now()}."
+        worker.execute { sendSms(context.applicationContext, contacts(prefs), text) }
     }
 
     private fun post(url: String, json: String): Boolean = try {
