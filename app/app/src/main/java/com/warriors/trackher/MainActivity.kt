@@ -79,11 +79,27 @@ fun HomeScreen() {
     var alertStatus by remember { mutableStateOf(prefs.alertStatus) }
     var safePin by remember { mutableStateOf("") }
     var riskText by remember { mutableStateOf(prefs.riskStatus) }
+    var sensorText by remember { mutableStateOf(prefs.sensorReadout) }
+    var micText by remember { mutableStateOf(prefs.micReadout) }
+    var serviceRunning by remember { mutableStateOf(TrackerService.running) }
+    var mapText by remember { mutableStateOf("") }
     var presses by remember { mutableStateOf(prefs.powerPresses.toString()) }
+
+    // If protection was ON but Android stopped the service (e.g. after reinstall), start it again.
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (prefs.protecting && !TrackerService.running && granted) startProtection(context)
+        ZoneMap.load(context)
+    }
 
     // Refresh the status line every second.
     LaunchedEffect(Unit) {
         while (true) {
+            sensorText = prefs.sensorReadout
+            micText = prefs.micReadout
+            serviceRunning = TrackerService.running
+            mapText = "Zone map: ${ZoneMap.streetCount} streets · ${ZoneMap.bandName()} band"
             zoneText = prefs.currentZone
             statusText = prefs.heartbeatStatus
             protecting = prefs.protecting
@@ -117,6 +133,24 @@ fun HomeScreen() {
         Text("Current zone: $zoneText")
         Text(statusText, style = MaterialTheme.typography.bodySmall)
         Text(riskText, style = MaterialTheme.typography.bodySmall)
+        Text(sensorText, style = MaterialTheme.typography.bodySmall)
+        Text(micText, style = MaterialTheme.typography.bodySmall)
+        Text(if (serviceRunning) "Background protection: RUNNING" else "Background protection: NOT running",
+            color = if (serviceRunning) androidx.compose.ui.graphics.Color(0xFF16A34A)
+                    else androidx.compose.ui.graphics.Color(0xFFDC2626),
+            style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+        Text(mapText, style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = {
+            val url = prefs.serverUrl
+            Thread {
+                val ok = ZoneMap.update(context, url)
+                (context as? android.app.Activity)?.runOnUiThread {
+                    Toast.makeText(context,
+                        if (ok) "Zone map downloaded: ${ZoneMap.streetCount} streets" else "Download failed: check server / adb reverse",
+                        Toast.LENGTH_LONG).show()
+                }
+            }.start()
+        }, modifier = Modifier.fillMaxWidth()) { Text("Download zone map now") }
 
         // ----- active alert: she can cancel with her PIN -----
         if (alertStage > 0) {
@@ -206,6 +240,7 @@ fun HomeScreen() {
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
                 perms += Manifest.permission.SEND_SMS
+                perms += Manifest.permission.RECORD_AUDIO
                 if (Build.VERSION.SDK_INT >= 33) perms += Manifest.permission.POST_NOTIFICATIONS
                 permissionLauncher.launch(perms.toTypedArray())
             }, modifier = Modifier.fillMaxWidth()) { Text("Start protection") }

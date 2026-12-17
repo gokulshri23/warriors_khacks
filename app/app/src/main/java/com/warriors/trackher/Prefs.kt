@@ -94,4 +94,10 @@ class Prefs(context: Context) {
     var currentZoneKey: String
         get() = p.getString("current_zone_key", "") ?: ""
         set(v) = p.edit().putString("current_zone_key", v).apply()
+    var sensorReadout: String
+        get() = p.getString("sensor_readout", "Sensor: not running") ?: ""
+        set(v) = p.edit().putString("sensor_readout", v).apply()
+    var micReadout: String
+        get() = p.getString("mic_readout", "Mic: off (only listens in risky zones)") ?: ""
+        set(v) = p.edit().putString("mic_readout", v).apply()
 }

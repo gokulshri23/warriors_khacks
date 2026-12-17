@@ -31,17 +31,27 @@ object RiskEngine {
         else -> 0
     }
 
+    private var lastAddAt = 0L
+
     @Synchronized
     fun add(context: Context, name: String, points: Int, zone: Zone?) {
         if (zone == Zone.SAVED_PLACE) return
         val now = System.currentTimeMillis()
+        lastAddAt = now
         signals.removeAll { now - it.at > FADE_MS }
         signals += Signal(name, points, now)
         val total = signals.sumOf { it.points } + zonePoints(zone)
         val prefs = Prefs(context)
-        prefs.riskStatus = "Risk Points: $total (" +
-            (signals.map { "${it.name} +${it.points}" } + "zone +${zonePoints(zone)}").joinToString(", ") + ")"
+        val detail = (signals.map { "${it.name} +${it.points}" } + "zone +${zonePoints(zone)}").joinToString(", ")
+        val action = when {
+            prefs.alertStage > 0 -> " → ignored: an alert is already active (press Demo: reset alert state)"
+            total >= 70 -> " → silent Stage 2 alert"
+            total >= 40 -> " → asking \"Are you OK?\""
+            else -> " → watching (40 needed to ask)"
+        }
+        prefs.riskStatus = "Risk Points: $total ($detail)$action"
         when {
+            prefs.alertStage > 0 -> {}
             total >= 70 -> { signals.clear(); AlertManager.raiseStage2(context, "high_risk_points") }
             total >= 40 -> { signals.clear(); AlertManager.requestCheckIn(context, "no_reply") }
         }
@@ -50,9 +60,11 @@ object RiskEngine {
     @Synchronized
     fun refresh(context: Context, zone: Zone?) {
         val now = System.currentTimeMillis()
-        if (signals.removeAll { now - it.at > FADE_MS } || signals.isEmpty()) {
+        val expired = signals.removeAll { now - it.at > FADE_MS }
+        // keep the last result on screen for 30 s so you can read it
+        if (now - lastAddAt > 30_000 && (expired || signals.isEmpty())) {
             val total = signals.sumOf { it.points } + zonePoints(zone)
-            Prefs(context).riskStatus = "Risk Points: $total"
+            Prefs(context).riskStatus = "Risk Points: $total (zone +${zonePoints(zone)})"
         }
     }
 }
@@ -85,6 +97,16 @@ class SafetySensors(private val ctx: Context, private val zone: () -> Zone?) : S
     private var stopFlagged = false
     // power button
     private val screenEvents = ArrayDeque<Long>()
+    // live readout for testing
+    private var peak = 0f
+    private var maxHits = 0
+    private var samples = 0
+
+    companion object {
+        const val STRONG = 18f   // m/s² (~1.8 g) counts as a strong jolt
+        const val HITS_NEEDED = 5
+        const val IMPACT = 18f   // m/s² impact after a free fall
+    }
 
     private fun risky() = zone().let { it == Zone.CAUTION || it == Zone.HIGH_RISK || it == Zone.UNVERIFIED }
 
@@ -111,6 +133,11 @@ class SafetySensors(private val ctx: Context, private val zone: () -> Zone?) : S
 
     /** Called every 5 s by TrackerService. */
     fun tick() {
+        prefs.sensorReadout = "Sensor: peak ${"%.1f".format(peak)} m/s² · strong jolts $maxHits/$HITS_NEEDED " +
+            "· ${samples / 5} readings/s (shake = $HITS_NEEDED jolts over ${STRONG.toInt()} in 3 s)"
+        peak = 0f
+        maxHits = 0
+        samples = 0
         val now = SystemClock.elapsedRealtime()
         if (dropWaitingPickup > 0 && now - dropWaitingPickup > 30_000) {
             dropWaitingPickup = 0
@@ -126,11 +153,15 @@ class SafetySensors(private val ctx: Context, private val zone: () -> Zone?) : S
         val m = sqrt(x * x + y * y + z * z)          // 9.8 when still
         val now = SystemClock.elapsedRealtime()
 
-        // Struggle: 10+ very strong jolts (over ~2.5 g) within 3 seconds
-        if (m > 25f) {
+        if (m > peak) peak = m
+        samples++
+
+        // Struggle: 8+ strong jolts (over ~2 g) within 3 seconds
+        if (m > STRONG) {
             strongHits.addLast(now)
             while (strongHits.isNotEmpty() && now - strongHits.first() > 3_000) strongHits.removeFirst()
-            if (strongHits.size >= 10 && now - lastStruggle > 15_000) {
+            if (strongHits.size > maxHits) maxHits = strongHits.size
+            if (strongHits.size >= HITS_NEEDED && now - lastStruggle > 15_000) {
                 lastStruggle = now
                 strongHits.clear()
                 RiskEngine.add(ctx, "struggle", 30, zone())
@@ -138,14 +169,14 @@ class SafetySensors(private val ctx: Context, private val zone: () -> Zone?) : S
             }
         }
 
-        // Drop: free fall (near 0 g) for 120 ms+, then an impact within 1 s
-        if (m < 2.5f) {
+        // Drop: free fall (near 0 g) for 100 ms+, then an impact within 1 s (a bed is soft: low limit)
+        if (m < 3.0f) {
             if (freeFallStart == 0L) freeFallStart = now
         } else {
-            if (freeFallStart != 0L && now - freeFallStart >= 120) freeFallEnd = now
+            if (freeFallStart != 0L && now - freeFallStart >= 100) freeFallEnd = now
             freeFallStart = 0L
         }
-        if (freeFallEnd != 0L && m > 25f && now - freeFallEnd < 1_000 && now - lastDrop > 15_000) {
+        if (freeFallEnd != 0L && m > IMPACT && now - freeFallEnd < 1_000 && now - lastDrop > 15_000) {
             lastDrop = now
             freeFallEnd = 0L
             dropWaitingPickup = now

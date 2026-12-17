@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -43,6 +44,8 @@ class TrackerService : Service(), LocationListener {
     private var lastZone: Zone? = null
     private var lastSentAt = 0L
     private lateinit var sensors: SafetySensors
+    private var wakeLock: PowerManager.WakeLock? = null
+    private lateinit var scream: ScreamDetector
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -56,10 +59,22 @@ class TrackerService : Service(), LocationListener {
         prefs = Prefs(this)
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         sensors = SafetySensors(this) { lastZone }
+        scream = ScreamDetector(this) {
+            handler.post { RiskEngine.add(this, "scream", 40, lastZone) }
+        }
+        running = true
+        // Keep the CPU awake so sensors keep working with the screen off
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TrackHER::protection").apply { acquire() }
         createChannel()
         val n = buildNotification("Starting…")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            // add "microphone" only if the permission is given, otherwise Android 14 refuses to start
+            val micOk = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or
+                (if (micOk && Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+            startForeground(NOTIF_ID, n, type)
         } else {
             startForeground(NOTIF_ID, n)
         }
@@ -78,6 +93,9 @@ class TrackerService : Service(), LocationListener {
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
+        running = false
+        scream.stop()
+        wakeLock?.let { if (it.isHeld) it.release() }
         sensors.stop()
         try { locationManager.removeUpdates(this) } catch (_: Exception) {}
         network.shutdown()
@@ -135,6 +153,12 @@ class TrackerService : Service(), LocationListener {
         if (System.currentTimeMillis() - lastMapUpdate > 30 * 60_000L) refreshZoneMap()
         AlertManager.tick(this)  // Stage 1 → Stage 2 after 2 minutes without cancel
         sensors.tick()
+        // Scream AI listens only where it matters: High-Risk, or Caution/Unverified after 6 PM
+        val z = lastZone
+        val wantMic = z == Zone.HIGH_RISK ||
+            ((z == Zone.CAUTION || z == Zone.UNVERIFIED) && ZoneMap.currentBand() >= 1)
+        if (wantMic && !scream.isRunning) scream.start()
+        if (!wantMic && scream.isRunning) scream.stop()
         val loc = lastLocation ?: run {
             updateNotification("Waiting for location…")
             return
@@ -222,6 +246,8 @@ class TrackerService : Service(), LocationListener {
     }
 
     companion object {
+        /** true while the background protection is really running */
+        @Volatile var running = false
         private const val CHANNEL_ID = "trackher_protection"
         private const val NOTIF_ID = 1
     }
