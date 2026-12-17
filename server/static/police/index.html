@@ -98,12 +98,13 @@ async function refreshUsers() {
     const style = { radius: 10, color: ZONE_COLOR[u.zone] || '#94a3b8', weight: 4,
                     fillColor: fill, fillOpacity: 0.9 };
     const label = `<b>${esc(u.name)}</b><br>${ZONE_NAME[u.zone] || esc(u.zone)}<br>` +
-                  `Battery ${u.battery}%<br>Last seen ${u.seconds_ago}s ago` + (lost ? '<br><b>LOST CONTACT</b>' : '');
+                  `Battery ${u.battery}%<br>Last seen ${u.seconds_ago}s ago` + (lost ? '<br><b>LOST CONTACT</b>' : '') +
+                  (u.simulated ? '<br><i>Demo: simulated location</i>' : '');
     if (!markers[u.user_id]) markers[u.user_id] = L.circleMarker([u.lat, u.lon], style).addTo(map);
     markers[u.user_id].setLatLng([u.lat, u.lon]).setStyle(style).bindPopup(label);
     const tag = lost ? '<span class="tag z-lost">LOST CONTACT</span>'
                      : `<span class="tag z-${esc(u.zone)}">${ZONE_NAME[u.zone] || esc(u.zone)}</span>`;
-    list.push(`<div class="user"><b>${esc(u.name)}</b> ${tag}<br>battery ${u.battery}% · seen ${u.seconds_ago}s ago</div>`);
+    list.push(`<div class="user"><b>${esc(u.name)}</b> ${tag}<br>battery ${u.battery}% · seen ${u.seconds_ago}s ago${u.simulated ? ' · <i>simulated location</i>' : ''}</div>`);
   }
   document.getElementById('users').innerHTML = list.join('') || '<div class="meta">Nobody monitored right now.</div>';
 }

@@ -100,4 +100,15 @@ class Prefs(context: Context) {
     var micReadout: String
         get() = p.getString("mic_readout", "Mic: off (only listens in risky zones)") ?: ""
         set(v) = p.edit().putString("mic_readout", v).apply()
+    /** Demo: simulated position (empty = use real GPS) */
+    var simLat: String
+        get() = p.getString("sim_lat", "") ?: ""
+        set(v) = p.edit().putString("sim_lat", v).apply()
+    var simLon: String
+        get() = p.getString("sim_lon", "") ?: ""
+        set(v) = p.edit().putString("sim_lon", v).apply()
+    var simLabel: String
+        get() = p.getString("sim_label", "") ?: ""
+        set(v) = p.edit().putString("sim_label", v).apply()
+    val simulating: Boolean get() = simLat.isNotEmpty() && simLon.isNotEmpty()
 }

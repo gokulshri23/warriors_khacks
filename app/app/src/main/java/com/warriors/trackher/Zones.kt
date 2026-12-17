@@ -31,7 +31,7 @@ enum class Zone(val key: String, val label: String, val heartbeatSec: Int?) {
  * the phone picks the band from its own clock.
  */
 object ZoneMap {
-    private class Street(val zones: Array<String>, val lat: DoubleArray, val lon: DoubleArray)
+    private class Street(val id: String, val zones: Array<String>, val lat: DoubleArray, val lon: DoubleArray)
 
     @Volatile private var streets: List<Street> = emptyList()
     private const val FILE = "zones.json"
@@ -75,7 +75,7 @@ object ZoneMap {
             val pts = s.getJSONArray(4)
             val lat = DoubleArray(pts.length()) { pts.getJSONArray(it).getDouble(0) }
             val lon = DoubleArray(pts.length()) { pts.getJSONArray(it).getDouble(1) }
-            list += Street(arrayOf(s.getString(1), s.getString(2), s.getString(3)), lat, lon)
+            list += Street(s.getString(0), arrayOf(s.getString(1), s.getString(2), s.getString(3)), lat, lon)
         }
         streets = list
     }
@@ -99,6 +99,23 @@ object ZoneMap {
             }
         }
         return if (best <= MATCH_METRES) zone else Zone.UNVERIFIED
+    }
+
+    /**
+     * Demo: the middle of the nearest street that is in [zone] right now (current time band).
+     * Returns lat, lon or null if no such street is loaded.
+     */
+    fun pickStreet(zone: Zone, nearLat: Double?, nearLon: Double?): Pair<Double, Double>? {
+        val band = currentBand()
+        val candidates = streets.filter { it.zones[band] == zone.key && it.lat.size >= 2 }
+        if (candidates.isEmpty()) return null
+        val best = if (nearLat == null || nearLon == null) candidates.first() else candidates.minByOrNull {
+            val m = it.lat.size / 2
+            (it.lat[m] - nearLat) * (it.lat[m] - nearLat) + (it.lon[m] - nearLon) * (it.lon[m] - nearLon)
+        }!!
+        val m = best.lat.size / 2
+        // a point exactly on the street, between two of its points
+        return Pair((best.lat[m - 1] + best.lat[m]) / 2, (best.lon[m - 1] + best.lon[m]) / 2)
     }
 
     /** Distance from point P to the segment from (0,0) to B, all in metres. */

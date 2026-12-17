@@ -120,6 +120,7 @@ class TrackerService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
+        if (prefs.simulating) return   // demo: keep the simulated position
         val old = lastLocation
         // Prefer accurate fixes; ignore a worse network fix right after a good GPS fix.
         if (old != null && location.provider == LocationManager.NETWORK_PROVIDER &&
@@ -152,6 +153,20 @@ class TrackerService : Service(), LocationListener {
 
     private fun tick() {
         if (System.currentTimeMillis() - lastMapUpdate > 30 * 60_000L) refreshZoneMap()
+        // Demo: use the simulated position instead of GPS
+        if (prefs.simulating) {
+            val lat = prefs.simLat.toDouble(); val lon = prefs.simLon.toDouble()
+            val cur = lastLocation
+            if (cur == null || cur.provider != "simulated" || cur.latitude != lat || cur.longitude != lon) {
+                lastLocation = Location("simulated").apply {
+                    latitude = lat; longitude = lon; time = System.currentTimeMillis()
+                }
+                prefs.saveLocation(lat, lon, System.currentTimeMillis())
+            }
+        } else if (lastLocation?.provider == "simulated") {
+            lastLocation = null   // back to real GPS: wait for the next real fix
+            startLocationUpdates()
+        }
         AlertManager.tick(this)  // Stage 1 → Stage 2 after 2 minutes without cancel
         sensors.tick()
         // Scream AI listens only where it matters: High-Risk, or Caution/Unverified after 6 PM
@@ -199,6 +214,7 @@ class TrackerService : Service(), LocationListener {
             .put("battery", batteryPercent())
             .put("zone", zone.key)
             .put("contacts", prefs.contacts)
+            .put("simulated", prefs.simulating)
             .toString()
         val url = prefs.serverUrl + "/api/heartbeat"
         network.execute {

@@ -154,11 +154,16 @@ class Heartbeat(BaseModel):
     battery: int
     zone: str  # secure / caution / high_risk / unverified / saved_place
     contacts: str = ""  # comma-separated numbers (sent once at setup, kept updated)
+    simulated: bool = False  # demo: position chosen in the app, not real GPS
+
+
+SIMULATED = set()  # users whose current position is a demo simulation
 
 
 @app.post("/api/heartbeat")
 def heartbeat(hb: Heartbeat):
     now = time.time()
+    (SIMULATED.add if hb.simulated else SIMULATED.discard)(hb.user_id)
     with db() as c:
         c.execute(
             "INSERT INTO users (id, name, contacts) VALUES (?,?,?) "
@@ -195,7 +200,8 @@ def live():
     with db() as c:
         rows = c.execute(
             "SELECT s.*, u.name FROM status s JOIN users u ON u.id = s.user_id").fetchall()
-    return [dict(r) | {"seconds_ago": int(now - r["last_seen"])} for r in rows]
+    return [dict(r) | {"seconds_ago": int(now - r["last_seen"]), "simulated": r["user_id"] in SIMULATED}
+            for r in rows]
 
 
 @app.get("/api/incidents")

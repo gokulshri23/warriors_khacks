@@ -205,6 +205,29 @@ fun HomeScreen() {
         }) { Text("Save") }
 
         Spacer(Modifier.height(8.dp))
+        // ----- Demo: simulate walking into a real street of each zone -----
+        Text("Demo: simulate location (real streets from the map)", fontWeight = FontWeight.Bold)
+        Text(if (prefs.simulating) "SIMULATING: ${prefs.simLabel}" else "Using real GPS",
+            style = MaterialTheme.typography.bodySmall)
+        listOf(Zone.SECURE, Zone.CAUTION, Zone.HIGH_RISK).forEach { z ->
+            OutlinedButton(onClick = {
+                val p = ZoneMap.pickStreet(z, prefs.lastLat, prefs.lastLon)
+                if (p == null) {
+                    Toast.makeText(context, "No ${z.label} street in the loaded map for this time band", Toast.LENGTH_LONG).show()
+                } else {
+                    prefs.zoneOverride = "auto"; override = "auto"
+                    prefs.simLat = p.first.toString(); prefs.simLon = p.second.toString()
+                    prefs.simLabel = "walking in a ${z.label} street (${ZoneMap.bandName()})"
+                    Toast.makeText(context, "Simulating: ${z.label} street", Toast.LENGTH_SHORT).show()
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Walk into a ${z.label} street") }
+        }
+        OutlinedButton(onClick = {
+            prefs.simLat = ""; prefs.simLon = ""; prefs.simLabel = ""
+            Toast.makeText(context, "Back to real GPS", Toast.LENGTH_SHORT).show()
+        }, modifier = Modifier.fillMaxWidth()) { Text("Stop simulating (real GPS)") }
+
+        Spacer(Modifier.height(8.dp))
         Text("Demo: zone override", fontWeight = FontWeight.Bold)
         val options = listOf("auto" to "Auto (real location)") +
             listOf(Zone.SECURE, Zone.CAUTION, Zone.HIGH_RISK).map { it.key to it.label }
