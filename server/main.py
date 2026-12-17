@@ -17,7 +17,8 @@ import sms
 BASE = Path(__file__).parent
 DB_PATH = BASE / "trackher.db"
 
-# Seconds of silence before "Lost contact" (T24). Secure zone / saved place: never.
+# Seconds of silence before "Lost contact" (T24) = about 3 missed heartbeats.
+# Phone heartbeat: every 20 s in High-Risk, every 60 s in Caution. Secure zone / saved place: never.
 SILENCE_LIMIT = {"high_risk": 60, "caution": 300, "unverified": 300}
 CHECK_EVERY = 10  # seconds between silence checks
 
@@ -216,6 +217,84 @@ def acknowledge(incident_id: int):
 def resolve(incident_id: int):
     return _set_status(incident_id, "resolved", "Resolved by control room.",
                        "TrackHER: The incident for {name} is resolved. She is safe.")
+
+
+# ---------- alerts from her phone (T16-T19, T22) ----------
+
+ALERT_LABEL = {
+    "no_reply": "No reply to safety check",
+    "duress": "Duress PIN entered (silent)",
+    "high_risk_points": "Risk Points 70+ (silent)",
+    "power_button": "Power-button pattern (silent)",
+    "manual_sos": "Manual SOS (silent)",
+}
+
+
+class Alert(BaseModel):
+    user_id: str
+    name: str = ""
+    type: str          # one of ALERT_LABEL keys
+    stage: int         # 1 = amber, 2 = red
+    lat: float
+    lon: float
+    zone: str = ""
+    sms_sent: bool = True  # did her phone manage to send the SMS itself?
+    contacts: str = ""
+
+
+@app.post("/api/alert")
+def alert(a: Alert):
+    now = time.time()
+    label = ALERT_LABEL.get(a.type, a.type)
+    with db() as c:
+        c.execute(
+            "INSERT INTO users (id, name, contacts) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET "
+            "contacts=CASE WHEN excluded.contacts!='' THEN excluded.contacts ELSE users.contacts END",
+            (a.user_id, a.name or "TrackHER user", a.contacts))
+        inc = c.execute(
+            "SELECT * FROM incidents WHERE user_id=? AND type!='lost_contact' AND status!='resolved' "
+            "ORDER BY id DESC LIMIT 1", (a.user_id,)).fetchone()
+        if inc:
+            # same emergency getting worse: upgrade the existing card
+            new_stage = max(inc["stage"], a.stage)
+            c.execute("UPDATE incidents SET stage=?, type=?, lat=?, lon=?, status='open' WHERE id=?",
+                      (new_stage, a.type if a.stage >= inc["stage"] else inc["type"], a.lat, a.lon, inc["id"]))
+            inc_id = inc["id"]
+            add_event(c, inc_id, f"Stage {a.stage}: {label}.")
+        else:
+            cur = c.execute(
+                "INSERT INTO incidents (user_id, type, stage, status, lat, lon, zone, created, updated) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (a.user_id, a.type, a.stage, "open", a.lat, a.lon, a.zone, now, now))
+            inc_id = cur.lastrowid
+            add_event(c, inc_id, f"Stage {a.stage}: {label}.")
+        if a.sms_sent:
+            add_event(c, inc_id, "SMS sent to contacts from her phone.")
+        else:
+            # Her phone could not send SMS (no balance / no signal): gateway sends it instead.
+            name = a.name or "TrackHER user"
+            text = (f"TrackHER {'EMERGENCY' if a.stage >= 2 else 'ALERT'}: {name} may need help. "
+                    f"Location: {maps_link(a.lat, a.lon)} "
+                    f"at {time.strftime('%I:%M %p', time.localtime(now))}.")
+            add_event(c, inc_id, "Her phone could not send SMS. Gateway SMS: "
+                      + sms.send(contacts_of(c, a.user_id), text))
+    return {"ok": True, "incident_id": inc_id}
+
+
+class Cancel(BaseModel):
+    user_id: str
+
+
+@app.post("/api/alert/cancel")
+def cancel_alert(x: Cancel):
+    """She entered her NORMAL PIN: false alarm / she is safe. Her phone sends the SMS itself."""
+    with db() as c:
+        rows = c.execute("SELECT id FROM incidents WHERE user_id=? AND type!='lost_contact' "
+                         "AND status!='resolved'", (x.user_id,)).fetchall()
+        for r in rows:
+            c.execute("UPDATE incidents SET status='resolved' WHERE id=?", (r["id"],))
+            add_event(c, r["id"], "Cancelled by her with the normal PIN: she is safe.")
+    return {"ok": True, "closed": len(rows)}
 
 
 # ---------- websites ----------
