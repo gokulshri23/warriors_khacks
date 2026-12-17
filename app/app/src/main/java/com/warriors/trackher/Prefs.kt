@@ -49,4 +49,27 @@ class Prefs(context: Context) {
     var heartbeatStatus: String
         get() = p.getString("hb_status", "No heartbeat sent yet") ?: ""
         set(v) = p.edit().putString("hb_status", v).apply()
+
+    // ---------- PINs (demo: stored on the phone only) ----------
+    var normalPin: String
+        get() = p.getString("normal_pin", "") ?: ""
+        set(v) = p.edit().putString("normal_pin", v.trim()).apply()
+    var duressPin: String
+        get() = p.getString("duress_pin", "") ?: ""
+        set(v) = p.edit().putString("duress_pin", v.trim()).apply()
+
+    // ---------- alert state ----------
+    /** 0 = no alert, 1 = Stage 1 (amber), 2 = Stage 2 (red) */
+    var alertStage: Int
+        get() = p.getInt("alert_stage", 0)
+        set(v) = p.edit().putInt("alert_stage", v).apply()
+    var alertType: String
+        get() = p.getString("alert_type", "") ?: ""
+        set(v) = p.edit().putString("alert_type", v).apply()
+    var stage1At: Long
+        get() = p.getLong("stage1_at", 0L)
+        set(v) = p.edit().putLong("stage1_at", v).apply()
+    var alertStatus: String
+        get() = p.getString("alert_status", "") ?: ""
+        set(v) = p.edit().putString("alert_status", v).apply()
 }

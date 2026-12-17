@@ -37,7 +37,10 @@
 <body>
 <header>
   <h1>TrackHER Control Room</h1>
-  <span class="sim">SIMULATED · test responder · not connected to 112</span>
+  <span>
+    <button id="soundBtn" style="background:#64748b;color:#fff" onclick="enableSound()">🔇 Enable alarm sound</button>
+    <span class="sim">SIMULATED · test responder · not connected to 112</span>
+  </span>
 </header>
 <main>
   <div id="map"></div>
@@ -64,6 +67,25 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const clock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 let openStages = {};  // user_id -> highest open incident stage
+const TYPE_LABEL = { lost_contact: 'Lost contact', no_reply: 'No reply to safety check',
+  duress: 'Duress PIN (silent)', high_risk_points: 'Risk Points 70+', power_button: 'Power-button alert',
+  manual_sos: 'Manual SOS' };
+
+// T21: alarm sound if an alert is not acknowledged within 3 minutes
+let audio = null, needAlarm = false;
+function enableSound() {
+  audio = new (window.AudioContext || window.webkitAudioContext)();
+  const b = document.getElementById('soundBtn');
+  b.textContent = '🔔 Alarm sound ON'; b.style.background = '#16a34a';
+}
+function beep() {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
+  g.gain.setValueAtTime(0.3, audio.currentTime);
+  o.start(); o.stop(audio.currentTime + 0.35);
+}
+setInterval(() => { if (needAlarm) beep(); }, 1500);
 
 async function refreshUsers() {
   const users = await (await fetch('/api/live')).json();
@@ -89,10 +111,14 @@ async function refreshUsers() {
 async function refreshIncidents() {
   const incs = await (await fetch('/api/incidents')).json();
   openStages = {};
+  const now = Date.now() / 1000;
+  needAlarm = incs.some(i => i.status === 'open' && now - i.created > 180);
   const html = incs.map(i => {
-    if (i.status !== 'resolved') openStages[i.user_id] = Math.max(openStages[i.user_id] || 0, i.stage);
+    if (i.status !== 'resolved' && i.type !== 'lost_contact')
+      openStages[i.user_id] = Math.max(openStages[i.user_id] || 0, i.stage);
     const cls = i.status === 'resolved' ? 'resolved' : i.type === 'lost_contact' ? 'lost' : 'stage' + i.stage;
-    const title = i.type === 'lost_contact' ? 'Lost contact' : esc(i.type);
+    const stageTxt = i.type === 'lost_contact' ? '' : (i.stage >= 2 ? 'STAGE 2 · ' : 'STAGE 1 · ');
+    const title = stageTxt + (TYPE_LABEL[i.type] || esc(i.type));
     const buttons = i.status === 'resolved' ? '' :
       (i.status === 'open' ? `<button class="ack" onclick="act(${i.id},'ack')">Acknowledge</button>` : '') +
       `<button class="res" onclick="act(${i.id},'resolve')">Resolve</button>`;

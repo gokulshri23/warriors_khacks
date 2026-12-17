@@ -116,6 +116,7 @@ class TrackerService : Service(), LocationListener {
         Zone.fromKey(prefs.zoneOverride) ?: ZoneMap.zoneAt(loc.latitude, loc.longitude)
 
     private fun tick() {
+        AlertManager.tick(this)  // Stage 1 → Stage 2 after 2 minutes without cancel
         val loc = lastLocation ?: run {
             updateNotification("Waiting for location…")
             return

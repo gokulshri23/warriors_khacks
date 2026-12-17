@@ -73,6 +73,11 @@ fun HomeScreen() {
     var protecting by remember { mutableStateOf(prefs.protecting) }
     var zoneText by remember { mutableStateOf(prefs.currentZone) }
     var statusText by remember { mutableStateOf(prefs.heartbeatStatus) }
+    var normalPin by remember { mutableStateOf(prefs.normalPin) }
+    var duressPin by remember { mutableStateOf(prefs.duressPin) }
+    var alertStage by remember { mutableStateOf(prefs.alertStage) }
+    var alertStatus by remember { mutableStateOf(prefs.alertStatus) }
+    var safePin by remember { mutableStateOf("") }
 
     // Refresh the status line every second.
     LaunchedEffect(Unit) {
@@ -80,6 +85,8 @@ fun HomeScreen() {
             zoneText = prefs.currentZone
             statusText = prefs.heartbeatStatus
             protecting = prefs.protecting
+            alertStage = prefs.alertStage
+            alertStatus = prefs.alertStatus
             delay(1000)
         }
     }
@@ -107,6 +114,29 @@ fun HomeScreen() {
         Text("Current zone: $zoneText")
         Text(statusText, style = MaterialTheme.typography.bodySmall)
 
+        // ----- active alert: she can cancel with her PIN -----
+        if (alertStage > 0) {
+            Text(if (alertStage >= 2) "ALERT ACTIVE · Stage 2" else "ALERT ACTIVE · Stage 1",
+                color = androidx.compose.ui.graphics.Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+            Text(alertStatus, style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value = safePin, onValueChange = { safePin = it.filter(Char::isDigit) },
+                label = { Text("I'm safe: enter PIN") }, singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth())
+            Button(onClick = {
+                val normal = prefs.normalPin.ifBlank { "1234" }
+                val duress = prefs.duressPin.ifBlank { "9999" }
+                when (safePin) {
+                    normal -> { AlertManager.imSafe(context); Toast.makeText(context, "Cancelled", Toast.LENGTH_SHORT).show() }
+                    duress -> { AlertManager.raiseStage2(context, "duress"); Toast.makeText(context, "Cancelled", Toast.LENGTH_SHORT).show() }
+                    else -> Toast.makeText(context, "Wrong PIN", Toast.LENGTH_SHORT).show()
+                }
+                safePin = ""
+            }) { Text("I'm safe") }
+        } else if (alertStatus.isNotEmpty()) {
+            Text(alertStatus, style = MaterialTheme.typography.bodySmall)
+        }
+
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(value = name, onValueChange = { name = it },
             label = { Text("Your name") }, modifier = Modifier.fillMaxWidth())
@@ -114,9 +144,19 @@ fun HomeScreen() {
             label = { Text("Trusted contacts (+91..., comma separated)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = server, onValueChange = { server = it },
             label = { Text("Server address") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = normalPin, onValueChange = { normalPin = it.filter(Char::isDigit).take(6) },
+            label = { Text("Normal PIN (cancels)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = duressPin, onValueChange = { duressPin = it.filter(Char::isDigit).take(6) },
+            label = { Text("Duress PIN (looks like cancel, sends silent alert)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth())
         Button(onClick = {
-            prefs.name = name; prefs.contacts = contacts; prefs.serverUrl = server
-            Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
+            if (normalPin.length < 4 || duressPin.length < 4 || normalPin == duressPin) {
+                Toast.makeText(context, "PINs must be 4-6 digits and different", Toast.LENGTH_LONG).show()
+            } else {
+                prefs.name = name; prefs.contacts = contacts; prefs.serverUrl = server
+                prefs.normalPin = normalPin; prefs.duressPin = duressPin
+                Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
+            }
         }) { Text("Save") }
 
         Spacer(Modifier.height(8.dp))
@@ -134,6 +174,17 @@ fun HomeScreen() {
         }
 
         Spacer(Modifier.height(8.dp))
+        Text("Demo triggers (until sensors are added)", fontWeight = FontWeight.Bold)
+        OutlinedButton(onClick = { AlertManager.requestCheckIn(context, "no_reply") },
+            modifier = Modifier.fillMaxWidth()) { Text("Demo: Risk 40-69 → \"Are you OK?\"") }
+        OutlinedButton(onClick = { AlertManager.raiseStage2(context, "high_risk_points") },
+            modifier = Modifier.fillMaxWidth()) { Text("Demo: Risk 70+ → silent Stage 2") }
+        Button(onClick = { AlertManager.raiseStage2(context, "manual_sos") },
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = androidx.compose.ui.graphics.Color(0xFFDC2626)),
+            modifier = Modifier.fillMaxWidth()) { Text("SOS (silent)") }
+
+        Spacer(Modifier.height(8.dp))
         if (!protecting) {
             Button(onClick = {
                 prefs.name = name; prefs.contacts = contacts; prefs.serverUrl = server
@@ -141,6 +192,7 @@ fun HomeScreen() {
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
+                perms += Manifest.permission.SEND_SMS
                 if (Build.VERSION.SDK_INT >= 33) perms += Manifest.permission.POST_NOTIFICATIONS
                 permissionLauncher.launch(perms.toTypedArray())
             }, modifier = Modifier.fillMaxWidth()) { Text("Start protection") }
