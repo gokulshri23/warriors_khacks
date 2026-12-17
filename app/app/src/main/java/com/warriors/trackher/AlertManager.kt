@@ -166,7 +166,7 @@ object AlertManager {
                 .put("stage", stage)
                 .put("lat", prefs.lastLat ?: 0.0)
                 .put("lon", prefs.lastLon ?: 0.0)
-                .put("zone", prefs.currentZone)
+                .put("zone", prefs.currentZoneKey)
                 .put("sms_sent", smsOk)
                 .put("contacts", prefs.contacts)
                 .toString()

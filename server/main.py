@@ -2,6 +2,7 @@
 and serves the Police Control Room website."""
 
 import asyncio
+import json
 import sqlite3
 import time
 from contextlib import asynccontextmanager
@@ -300,9 +301,80 @@ def cancel_alert(x: Cancel):
     return {"ok": True, "closed": len(rows)}
 
 
+# ---------- time-aware street zones + city planning ----------
+
+DATA_DIR = BASE.parent / "data"
+BANDS = ("day", "evening", "night")
+
+
+def current_band(hour=None):
+    h = time.localtime().tm_hour if hour is None else hour
+    return "day" if 6 <= h < 18 else "evening" if 18 <= h < 21 else "night"
+
+
+def load_zones():
+    """Every data/streets_*.json made by tools/build_zones.py (real OpenStreetMap estimates)."""
+    streets, areas = [], []
+    for f in sorted(DATA_DIR.glob("streets_*.json")):
+        d = json.loads(f.read_text())
+        areas.append({k: d.get(k) for k in ("area", "centre", "generated", "source", "bands")})
+        streets += d.get("streets", [])
+    return areas, streets
+
+
+def load_projects():
+    out = []
+    for f in sorted(DATA_DIR.glob("projects_*.json")):
+        area = f.stem.replace("projects_", "")
+        for p in json.loads(f.read_text()):
+            out.append(p | {"area": area, "project_id": f"{area.upper()}-{p['project_id']}"})
+    return out
+
+
+def score_of(lighting, crowd, visibility, help_km):
+    help_score = max(0.0, min(10.0, 10 - 2.5 * help_km))
+    return round(10 * (0.35 * lighting + 0.30 * crowd + 0.20 * visibility + 0.15 * help_score))
+
+
+@app.get("/api/zones")
+def zones():
+    areas, streets = load_zones()
+    return {"current_band": current_band(), "areas": areas, "streets": streets}
+
+
+@app.get("/api/zones/compact")
+def zones_compact():
+    """Small version for the phone: [id, day zone, evening zone, night zone, [[lat,lon],...]]"""
+    _, streets = load_zones()
+    return [[s["id"], s["bands"]["day"]["zone"], s["bands"]["evening"]["zone"],
+             s["bands"]["night"]["zone"], s["coords"]] for s in streets]
+
+
+@app.get("/api/projects")
+def projects():
+    """Repair options with their effect on the street's night score."""
+    _, streets = load_zones()
+    by_id = {s["id"]: s for s in streets}
+    out = []
+    for p in load_projects():
+        s = by_id.get(p["street_id"])
+        if not s:
+            continue
+        b = s["bands"][p.get("band", "night")]
+        before = b["score"]
+        f = dict(lighting=b["lighting"], crowd=b["crowd"], visibility=b["visibility"], help_km=b["help_km"])
+        f[p["improves"]] = p["to_value"]
+        after = score_of(**f)
+        out.append(p | {"street_name": s["name"], "score_before": before, "score_after": after,
+                        "gain": after - before, "coords": s["coords"]})
+    return out
+
+
 # ---------- websites ----------
 
 app.mount("/police", StaticFiles(directory=BASE / "static" / "police", html=True), name="police")
+app.mount("/city", StaticFiles(directory=BASE / "static" / "city", html=True), name="city")
+app.mount("/lib", StaticFiles(directory=BASE / "static" / "lib"), name="lib")
 
 
 @app.get("/")

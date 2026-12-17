@@ -1,0 +1,57 @@
+[
+ {
+  "project_id": "A",
+  "name": "Repair / add streetlights: Tiruchchirappalli Junction Road",
+  "street_id": "w263021431",
+  "cost_rupees": 35000,
+  "improves": "lighting",
+  "from_value": 2.0,
+  "to_value": 8.0,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ },
+ {
+  "project_id": "B",
+  "name": "Clear obstruction, trim trees, open sightlines: Tiruchchirappalli Junction Road",
+  "street_id": "w1391379808",
+  "cost_rupees": 15000,
+  "improves": "visibility",
+  "from_value": 4,
+  "to_value": 7.0,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ },
+ {
+  "project_id": "C",
+  "name": "Add streetlights: Kalyanasundaram Nagar 1st Street",
+  "street_id": "w316685440",
+  "cost_rupees": 29000,
+  "improves": "lighting",
+  "from_value": 3.0,
+  "to_value": 8.0,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ },
+ {
+  "project_id": "D",
+  "name": "Night-time kiosk / lit bus shelter: Kalyanasundaram Nagar 4th Street",
+  "street_id": "w183252402",
+  "cost_rupees": 25000,
+  "improves": "crowd",
+  "from_value": 1.6,
+  "to_value": 4.6,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ },
+ {
+  "project_id": "E",
+  "name": "Repair footpath and lighting: Kalyanasundaram Nagar 5th Street",
+  "street_id": "w607349060",
+  "cost_rupees": 19000,
+  "improves": "lighting",
+  "from_value": 3.0,
+  "to_value": 7.0,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ }
+]

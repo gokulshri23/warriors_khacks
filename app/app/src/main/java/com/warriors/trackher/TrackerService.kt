@@ -67,6 +67,8 @@ class TrackerService : Service(), LocationListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         prefs.protecting = true
+        ZoneMap.load(this)       // saved copy: works offline
+        refreshZoneMap()
         startLocationUpdates()
         sensors.start()
         handler.removeCallbacks(ticker)
@@ -120,7 +122,17 @@ class TrackerService : Service(), LocationListener {
     private fun currentZone(loc: Location): Zone =
         Zone.fromKey(prefs.zoneOverride) ?: ZoneMap.zoneAt(loc.latitude, loc.longitude)
 
+    private var lastMapUpdate = 0L
+
+    /** Download the newest street map (every 30 min, and at start). */
+    private fun refreshZoneMap() {
+        lastMapUpdate = System.currentTimeMillis()
+        val url = prefs.serverUrl
+        network.execute { ZoneMap.update(this, url) }
+    }
+
     private fun tick() {
+        if (System.currentTimeMillis() - lastMapUpdate > 30 * 60_000L) refreshZoneMap()
         AlertManager.tick(this)  // Stage 1 → Stage 2 after 2 minutes without cancel
         sensors.tick()
         val loc = lastLocation ?: run {
@@ -128,7 +140,10 @@ class TrackerService : Service(), LocationListener {
             return
         }
         val zone = currentZone(loc)
-        prefs.currentZone = zone.label
+        prefs.currentZoneKey = zone.key
+        prefs.currentZone = if (prefs.zoneOverride == "auto")
+            "${zone.label} · ${ZoneMap.bandName()} map · ${ZoneMap.streetCount} streets loaded"
+        else "${zone.label} (demo override)"
         val now = System.currentTimeMillis()
         val zoneChanged = zone != lastZone
         val due = zone.heartbeatSec?.let { now - lastSentAt >= it * 1000L } ?: false
@@ -137,7 +152,7 @@ class TrackerService : Service(), LocationListener {
             lastSentAt = now
             sendHeartbeat(loc, zone)
         }
-        updateNotification(zone.label)
+        updateNotification("${zone.label} · ${ZoneMap.bandName()}")
     }
 
     private fun batteryPercent(): Int =

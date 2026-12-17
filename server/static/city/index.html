@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrackHER City Street Safety</title>
+<link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: #1e1b4b; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; }
+  .bands button, select, input { border: 0; border-radius: 6px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+  .bands button { background: #334155; color: #e2e8f0; margin-right: 4px; }
+  .bands button.on { background: #a78bfa; color: #111; }
+  .note { font-size: 12px; color: #fbbf24; margin-left: auto; }
+  main { display: grid; grid-template-columns: 1fr 400px; height: calc(100vh - 54px); }
+  #map { height: 100%; }
+  aside { overflow-y: auto; padding: 12px; background: #111827; }
+  h2 { font-size: 14px; margin: 14px 0 6px; color: #94a3b8; text-transform: uppercase; }
+  .box { background: #1f2937; border-radius: 10px; padding: 10px; margin-bottom: 10px; font-size: 13px; }
+  .row { display: flex; justify-content: space-between; padding: 2px 0; }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; color: #111; }
+  .secure { background: #22c55e; } .caution { background: #f59e0b; } .high_risk { background: #ef4444; }
+  .legend span { margin-right: 8px; }
+  .proj { padding: 6px 0; border-bottom: 1px solid #334155; }
+  .proj.pick { color: #86efac; font-weight: 700; }
+  .bar { height: 8px; border-radius: 4px; background: #334155; margin-top: 3px; }
+  .bar div { height: 100%; border-radius: 4px; }
+  .muted { color: #94a3b8; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TrackHER · City Street Safety</h1>
+  <div class="bands">
+    <button data-band="day">☀️ Day</button><button data-band="evening">🌆 Evening</button><button data-band="night">🌙 Night</button>
+  </div>
+  <select id="area"></select>
+  <span class="note">Scores estimated from OpenStreetMap · not audited · no personal data shown</span>
+</header>
+<main>
+  <div id="map"></div>
+  <aside>
+    <div class="box legend">
+      <span class="tag secure">SECURE 70-100</span><span class="tag caution">CAUTION 40-69</span><span class="tag high_risk">HIGH-RISK 0-39</span>
+      <div id="counts" class="muted" style="margin-top:6px"></div>
+    </div>
+
+    <h2>Street details</h2>
+    <div id="detail" class="box muted">Click a street on the map.</div>
+
+    <h2>Budget planner (night safety)</h2>
+    <div class="box">
+      <div class="row"><span>Budget (Rs)</span>
+        <input id="budget" type="number" step="5000" value="50000" style="width:120px;padding:4px 8px"></div>
+      <div id="plan" style="margin-top:8px"></div>
+      <div class="muted" style="margin-top:6px">Sample cost estimates. Each street is weighted equally; the gain is the
+        estimated change in that street's night score, not a crime prediction. Published scores change only after a fresh audit.</div>
+    </div>
+  </aside>
+</main>
+
+<script src="/lib/leaflet/leaflet.js"></script>
+<script>
+const COLOR = { secure: '#22c55e', caution: '#f59e0b', high_risk: '#ef4444' };
+const NAME = { secure: 'Secure Zone', caution: 'Caution Zone', high_risk: 'High-Risk Zone' };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const map = L.map('map');
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
+
+let data = null, projects = [], band = 'night', lines = [], picked = new Set(), selected = null;
+
+function setBand(b) {
+  band = b;
+  document.querySelectorAll('.bands button').forEach(x => x.classList.toggle('on', x.dataset.band === b));
+  draw();
+  if (selected) showDetail(selected);
+}
+document.querySelectorAll('.bands button').forEach(b => b.onclick = () => setBand(b.dataset.band));
+
+function draw() {
+  lines.forEach(l => map.removeLayer(l)); lines = [];
+  const counts = { secure: 0, caution: 0, high_risk: 0 };
+  for (const s of data.streets) {
+    const z = s.bands[band].zone; counts[z]++;
+    const plannedHere = [...picked].some(id => projects.find(p => p.project_id === id)?.street_id === s.id);
+    const line = L.polyline(s.coords, { color: COLOR[z], weight: plannedHere ? 9 : 5, opacity: 0.85,
+                                        dashArray: plannedHere ? '10 6' : null }).addTo(map);
+    line.on('click', () => showDetail(s));
+    line.bindTooltip(`${esc(s.name)} · ${s.bands[band].score}`);
+    lines.push(line);
+  }
+  document.getElementById('counts').textContent =
+    `${band.toUpperCase()}: ${counts.secure} secure · ${counts.caution} caution · ${counts.high_risk} high-risk streets`;
+}
+
+function bar(v) { return `<div class="bar"><div style="width:${v*10}%;background:#a78bfa"></div></div>`; }
+
+function showDetail(s) {
+  selected = s;
+  const rows = ['day','evening','night'].map(b =>
+    `<div class="row"><span>${b}</span><span>${s.bands[b].score} <span class="tag ${s.bands[b].zone}">${NAME[s.bands[b].zone]}</span></span></div>`).join('');
+  const f = s.bands[band];
+  document.getElementById('detail').className = 'box';
+  document.getElementById('detail').innerHTML = `
+    <b style="font-size:15px">${esc(s.name)}</b> <span class="muted">(${esc(s.class)}, ${s.length_m} m)</span>
+    <div style="margin:6px 0">${rows}</div>
+    <div class="muted">Factors now (${band}):</div>
+    <div class="row"><span>Lighting</span><span>${f.lighting}/10</span></div>${bar(f.lighting)}
+    <div class="row"><span>People / open places</span><span>${f.crowd}/10</span></div>${bar(f.crowd)}
+    <div class="row"><span>Visibility</span><span>${f.visibility}/10</span></div>${bar(f.visibility)}
+    <div class="row"><span>Distance to police / hospital</span><span>${f.help_km} km</span></div>
+    <div class="muted" style="margin-top:6px">lit tag: ${esc(s.lit_tag)} · street lamps mapped: ${s.lamps} ·
+      places nearby: ${s.places_nearby} · user reports: ${s.reports}<br>
+      Source: ${esc(s.source)} · confidence: ${esc(s.confidence)}</div>`;
+}
+
+// Best combination of repairs within the budget (tries every combination).
+function plan() {
+  const budget = Number(document.getElementById('budget').value) || 0;
+  let best = { gain: -1, cost: 0, set: [] };
+  const n = Math.min(projects.length, 12);
+  for (let mask = 0; mask < (1 << n); mask++) {
+    let cost = 0, gain = 0, set = [];
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) { cost += projects[i].cost_rupees; gain += projects[i].gain; set.push(projects[i].project_id); }
+    if (cost <= budget && (gain > best.gain || (gain === best.gain && cost < best.cost))) best = { gain, cost, set };
+  }
+  picked = new Set(best.set);
+  document.getElementById('plan').innerHTML = projects.map(p => `
+    <div class="proj ${picked.has(p.project_id) ? 'pick' : ''}">
+      ${picked.has(p.project_id) ? '✔ ' : ''}${esc(p.name)}<br>
+      <span class="muted">Rs ${p.cost_rupees.toLocaleString('en-IN')} · night score ${p.score_before} → ${p.score_after} (+${p.gain})</span>
+    </div>`).join('') +
+    `<div style="margin-top:8px"><b>Best plan:</b> ${best.set.length ? best.set.join(' + ') : 'nothing fits'} ·
+      Rs ${best.cost.toLocaleString('en-IN')} · total +${Math.max(0, best.gain)} points</div>`;
+  if (data) draw();
+}
+document.getElementById('budget').oninput = plan;
+
+async function load() {
+  data = await (await fetch('/api/zones')).json();
+  projects = await (await fetch('/api/projects')).json();
+  const sel = document.getElementById('area');
+  sel.innerHTML = data.areas.map((a, i) => `<option value="${i}">${esc(a.area.toUpperCase())} · ${esc(a.generated)}</option>`).join('');
+  sel.onchange = () => { const a = data.areas[sel.value]; map.setView(a.centre, 15); };
+  if (data.areas.length) map.setView(data.areas[0].centre, 15); else map.setView([13.0108, 80.2354], 15);
+  setBand(data.current_band);
+  plan();
+}
+load();
+</script>
+</body>
+</html>

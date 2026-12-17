@@ -1,0 +1,57 @@
+[
+ {
+  "project_id": "A",
+  "name": "Repair / add streetlights: Delhi Avenue",
+  "street_id": "w24730644",
+  "cost_rupees": 60000,
+  "improves": "lighting",
+  "from_value": 2.0,
+  "to_value": 8.0,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ },
+ {
+  "project_id": "B",
+  "name": "Clear obstruction, trim trees, open sightlines: Madras Avenue",
+  "street_id": "w321823978",
+  "cost_rupees": 60000,
+  "improves": "visibility",
+  "from_value": 4,
+  "to_value": 7.0,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ },
+ {
+  "project_id": "C",
+  "name": "Add streetlights: Bonn Avenue",
+  "street_id": "w330222367",
+  "cost_rupees": 60000,
+  "improves": "lighting",
+  "from_value": 2.0,
+  "to_value": 7.0,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ },
+ {
+  "project_id": "D",
+  "name": "Night-time kiosk / lit bus shelter: Banyan Avenue",
+  "street_id": "w24730653",
+  "cost_rupees": 25000,
+  "improves": "crowd",
+  "from_value": 1.2,
+  "to_value": 4.2,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ },
+ {
+  "project_id": "E",
+  "name": "Repair footpath and lighting: 13th Cross",
+  "street_id": "w30024690",
+  "cost_rupees": 15000,
+  "improves": "lighting",
+  "from_value": 2.0,
+  "to_value": 6.0,
+  "band": "night",
+  "note": "Sample cost estimate for planning demo"
+ }
+]

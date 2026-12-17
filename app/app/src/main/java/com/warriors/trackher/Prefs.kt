@@ -91,4 +91,7 @@ class Prefs(context: Context) {
     var alertAt: Long
         get() = p.getLong("alert_at", 0L)
         set(v) = p.edit().putLong("alert_at", v).apply()
+    var currentZoneKey: String
+        get() = p.getString("current_zone_key", "") ?: ""
+        set(v) = p.edit().putString("current_zone_key", v).apply()
 }
