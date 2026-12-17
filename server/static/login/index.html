@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrackHER · Staff login</title>
+<link rel="stylesheet" href="/lib/theme.css">
+<style>
+  body { display: grid; place-items: center; min-height: 100vh; background: #f5f7fa; }
+  .box { background: #fff; width: 380px; border-radius: 12px; padding: 30px; border: 1px solid #e2e8f0; }
+  .logo { width: 52px; height: 52px; border-radius: 10px; margin: 0 auto 10px; display: grid; place-items: center;
+          font-size: 24px; font-weight: 800; color: #fff; background: var(--teal); }
+  h1 { text-align: center; margin: 0; font-size: 26px; } h1 span { color: var(--teal); }
+  .role { text-align: center; color: var(--muted); margin: 4px 0 20px; font-weight: 600; }
+  label { font-size: 13px; font-weight: 700; display: block; margin: 12px 0 4px; }
+  input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-size: 15px; }
+  button { width: 100%; margin-top: 18px; border: 0; border-radius: 10px; padding: 12px; font-size: 16px; font-weight: 800;
+           background: var(--teal); color: #fff; cursor: pointer; }
+  .err { color: var(--red); font-size: 13px; margin-top: 10px; min-height: 18px; text-align: center; }
+  .switch { text-align: center; margin-top: 14px; font-size: 13px; } .switch a { color: var(--teal); font-weight: 700; }
+  .note { font-size: 11px; color: var(--muted); text-align: center; margin-top: 16px; }
+</style>
+</head>
+<body>
+<form class="box" id="f">
+  <div class="logo" id="logo">T</div>
+  <h1>Track<span>HER</span></h1>
+  <div class="role" id="role">Control Room login</div>
+  <label for="u">Username</label><input id="u" autocomplete="username" required>
+  <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
+  <button type="submit">Log in</button>
+  <div class="err" id="err"></div>
+  <div class="switch" id="switch"></div>
+  <div class="note">Authorised staff only. 5 wrong tries lock login for 2 minutes.</div>
+</form>
+<script>
+const q = new URLSearchParams(location.search);
+const role = q.get('role') === 'city' ? 'city' : 'police';
+const next = role === 'city' ? '/city/' : '/police/';
+document.getElementById('role').textContent = role === 'city' ? 'City Administration login' : 'Control Room login (simulated)';
+document.getElementById('u').value = role;
+document.getElementById('switch').innerHTML = role === 'city'
+  ? '<a href="/login/?role=police">Police Control Room login →</a>' : '<a href="/login/?role=city">City Administration login →</a>';
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const err = document.getElementById('err'); err.textContent = '';
+  const r = await fetch('/api/staff/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { err.textContent = d.detail || 'Login failed'; return; }
+  location.href = d.role === 'city' ? '/city/' : '/police/';
+};
+</script>
+</body>
+</html>

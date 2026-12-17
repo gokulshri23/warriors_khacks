@@ -35,6 +35,16 @@ if ($assets) {
     Copy-Item "$($assets.FullName)\*" "$Repo\app\app\src\main\assets\" -Force
     Ok "App assets copied: $((Get-ChildItem $assets.FullName).Name -join ', ')"
 }
+$res = Get-ChildItem $tmp -Recurse -Directory -Filter "res" | Select-Object -First 1
+if ($res) {
+    Copy-Item "$($res.FullName)\*" "$Repo\app\app\src\main\res\" -Recurse -Force
+    Ok "App resources copied (icon, name)"
+}
+$gi = Get-ChildItem $tmp -Recurse -Filter "gitignore_add.txt" | Select-Object -First 1
+if ($gi) {
+    $cur = Get-Content "$Repo\.gitignore" -Raw
+    foreach ($line in Get-Content $gi.FullName) { if ($line.Trim() -and -not $cur.Contains($line.Trim())) { Add-Content "$Repo\.gitignore" $line; Ok ".gitignore: $line" } }
+}
 $deps = Get-ChildItem $tmp -Recurse -Filter "gradle_dependencies.txt" | Select-Object -First 1
 if ($deps) {
     $gradle = "$Repo\app\app\build.gradle.kts"

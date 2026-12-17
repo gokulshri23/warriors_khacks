@@ -195,6 +195,7 @@ object AlertManager {
 
     /** Posts to the server; if there is no connection, keeps it in a queue (T23). */
     private fun postOrQueue(ctx: Context, url: String, json: String): Boolean {
+        if (Net.token.isEmpty()) Net.token = Prefs(ctx).token
         val ok = post(url, json)
         if (!ok) synchronized(this) {
             val prefs = Prefs(ctx)
@@ -261,6 +262,7 @@ object AlertManager {
         conn.readTimeout = 5_000
         conn.doOutput = true
         conn.setRequestProperty("Content-Type", "application/json")
+        Net.auth(conn)
         conn.outputStream.use { it.write(json.toByteArray()) }
         val ok = conn.responseCode == 200
         conn.disconnect()

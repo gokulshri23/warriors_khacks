@@ -25,22 +25,41 @@ ROUTE = [
 ]
 
 
+TOKEN = ""
+
+
+def post(path, data, token=""):
+    req = urllib.request.Request(SERVER + path, data=json.dumps(data).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    return json.loads(urllib.request.urlopen(req, timeout=10).read())
+
+
+def login(phone):
+    """Same login as the app: phone number + one-time code."""
+    r = post("/api/app/request_otp", {"phone": phone})
+    print(r.get("note"))
+    code = input("Enter the 6-digit code (SMS, or the server terminal in test mode): ").strip()
+    return post("/api/app/verify_otp", {"phone": phone, "code": code, "name": "Priya (test)"})["token"]
+
+
 def send(point, battery, contacts):
     lat, lon, zone = point
     data = {"user_id": "demo-priya", "name": "Priya (test)", "lat": lat, "lon": lon,
             "battery": battery, "zone": zone, "contacts": contacts}
-    req = urllib.request.Request(SERVER + "/api/heartbeat", data=json.dumps(data).encode(),
-                                 headers={"Content-Type": "application/json"}, method="POST")
-    urllib.request.urlopen(req, timeout=5).read()
+    post("/api/heartbeat", data, TOKEN)
     print(f"heartbeat sent: {zone:10} {lat:.4f},{lon:.4f} battery {battery}%")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--every", type=float, default=5, help="seconds between heartbeats")
+    p.add_argument("--every", type=float, default=20, help="seconds between heartbeats")
     p.add_argument("--stop-after", type=int, default=0, help="go silent after N heartbeats")
     p.add_argument("--contacts", default="", help="test numbers, comma-separated, e.g. +9198xxxxxxxx")
+    p.add_argument("--phone", required=True, help="test login number, e.g. +9198xxxxxxxx")
     a = p.parse_args()
+    TOKEN = login(a.phone)
 
     battery, n = 80, 0
     while True:

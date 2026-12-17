@@ -23,7 +23,7 @@ if ($list -match "$PhoneD\s+device") {
 } else { Bad "Phone D not connected: plug in cable, USB debugging ON"; $allGood = $false }
 
 try {
-    Invoke-WebRequest "http://127.0.0.1:$Port/api/live" -UseBasicParsing -TimeoutSec 3 | Out-Null
+    Invoke-WebRequest "http://127.0.0.1:$Port/login/" -UseBasicParsing -TimeoutSec 3 | Out-Null
     Ok "Server is running"
 } catch { Bad "Server is NOT running: start it with start_server.ps1 in the SERVER terminal"; $allGood = $false }
 

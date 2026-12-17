@@ -92,7 +92,7 @@ class CheckInActivity : ComponentActivity() {
         val duress = prefs.duressPin.ifBlank { "9999" }
 
         Column(
-            modifier = Modifier.fillMaxSize().background(Color(0xFF1E1B4B)).padding(28.dp),
+            modifier = Modifier.fillMaxSize().background(Color(0xFF0B2545)).padding(28.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -101,7 +101,7 @@ class CheckInActivity : ComponentActivity() {
                 return@Column
             }
             Text("Are you OK?", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-            Text("நீங்கள் நலமா?", color = Color(0xFFC4B5FD), fontSize = 20.sp)
+            Text("நீங்கள் நலமா?", color = Color(0xFF99F6E4), fontSize = 20.sp)
             Spacer(Modifier.height(16.dp))
             Text("$secondsLeft", color = Color(0xFFFBBF24), fontSize = 64.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))

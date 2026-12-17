@@ -111,4 +111,79 @@ class Prefs(context: Context) {
         get() = p.getString("sim_label", "") ?: ""
         set(v) = p.edit().putString("sim_label", v).apply()
     val simulating: Boolean get() = simLat.isNotEmpty() && simLon.isNotEmpty()
+
+    // ---------- Safe Journey ----------
+    var journeyActive: Boolean
+        get() = p.getBoolean("j_active", false)
+        set(v) = p.edit().putBoolean("j_active", v).apply()
+    var journeyDest: String
+        get() = p.getString("j_dest", "") ?: ""
+        set(v) = p.edit().putString("j_dest", v).apply()
+    var journeyDestLat: String
+        get() = p.getString("j_lat", "") ?: ""
+        set(v) = p.edit().putString("j_lat", v).apply()
+    var journeyDestLon: String
+        get() = p.getString("j_lon", "") ?: ""
+        set(v) = p.edit().putString("j_lon", v).apply()
+    var journeyStart: Long
+        get() = p.getLong("j_start", 0L)
+        set(v) = p.edit().putLong("j_start", v).apply()
+    var journeyEta: Long
+        get() = p.getLong("j_eta", 0L)
+        set(v) = p.edit().putLong("j_eta", v).apply()
+    var journeyRoute: String
+        get() = p.getString("j_route", "[]") ?: "[]"
+        set(v) = p.edit().putString("j_route", v).apply()
+    var journeyInfo: String
+        get() = p.getString("j_info", "") ?: ""
+        set(v) = p.edit().putString("j_info", v).apply()
+    var journeyOverdueAsked: Boolean
+        get() = p.getBoolean("j_overdue", false)
+        set(v) = p.edit().putBoolean("j_overdue", v).apply()
+    var journeySummary: String
+        get() = p.getString("j_summary", "") ?: ""
+        set(v) = p.edit().putString("j_summary", v).apply()
+    /** ticket ids this phone reported, comma-separated (to show their status) */
+    var myTickets: String
+        get() = p.getString("my_tickets", "") ?: ""
+        set(v) = p.edit().putString("my_tickets", v).apply()
+
+    // ---------- login ----------
+    var token: String
+        get() = p.getString("token", "") ?: ""
+        set(v) = p.edit().putString("token", v).apply()
+    var phone: String
+        get() = p.getString("phone", "") ?: ""
+        set(v) = p.edit().putString("phone", v).apply()
+    fun setUserId(id: String) = p.edit().putString("user_id", id).apply()
+
+    // street she is on now (worked out by the background service)
+    var streetName: String
+        get() = p.getString("street_name", "") ?: ""
+        set(v) = p.edit().putString("street_name", v).apply()
+    var streetScore: Int
+        get() = p.getInt("street_score", -1)
+        set(v) = p.edit().putInt("street_score", v).apply()
+
+    // ---------- trips ----------
+    var journeyLenM: Int
+        get() = p.getInt("j_len", 0)
+        set(v) = p.edit().putInt("j_len", v).apply()
+    var journeyScore: Int
+        get() = p.getInt("j_score", -1)
+        set(v) = p.edit().putInt("j_score", v).apply()
+    var journeyKind: String
+        get() = p.getString("j_kind", "") ?: ""
+        set(v) = p.edit().putString("j_kind", v).apply()
+    /** last trips, newest first: JSON array of {dest, minutes, km, score, kind, ts, arrived} */
+    var journeyHistory: String
+        get() = p.getString("j_history", "[]") ?: "[]"
+        set(v) = p.edit().putString("j_history", v).apply()
+    var lastTrip: String
+        get() = p.getString("j_last", "") ?: ""
+        set(v) = p.edit().putString("j_last", v).apply()
+    /** true right after arriving: the app opens the "You're safe" screen */
+    var showSafe: Boolean
+        get() = p.getBoolean("j_show_safe", false)
+        set(v) = p.edit().putBoolean("j_show_safe", v).apply()
 }

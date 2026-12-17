@@ -31,7 +31,11 @@ enum class Zone(val key: String, val label: String, val heartbeatSec: Int?) {
  * the phone picks the band from its own clock.
  */
 object ZoneMap {
-    private class Street(val id: String, val zones: Array<String>, val lat: DoubleArray, val lon: DoubleArray)
+    class Street(val id: String, val zones: Array<String>, val lat: DoubleArray, val lon: DoubleArray,
+                 val scores: IntArray, val name: String)
+
+    /** What the map screen draws. */
+    fun all(): List<Street> = streets
 
     @Volatile private var streets: List<Street> = emptyList()
     private const val FILE = "zones.json"
@@ -75,9 +79,28 @@ object ZoneMap {
             val pts = s.getJSONArray(4)
             val lat = DoubleArray(pts.length()) { pts.getJSONArray(it).getDouble(0) }
             val lon = DoubleArray(pts.length()) { pts.getJSONArray(it).getDouble(1) }
-            list += Street(s.getString(0), arrayOf(s.getString(1), s.getString(2), s.getString(3)), lat, lon)
+            val scores = if (s.length() >= 8) intArrayOf(s.getInt(5), s.getInt(6), s.getInt(7)) else intArrayOf(-1, -1, -1)
+            val name = if (s.length() >= 9) s.getString(8) else "Street"
+            list += Street(s.getString(0), arrayOf(s.getString(1), s.getString(2), s.getString(3)), lat, lon, scores, name)
         }
         streets = list
+    }
+
+    /** Nearest street within 40 m right now: (name, safety score 0-100, zone) or null. */
+    fun streetAt(lat: Double, lon: Double): Triple<String, Int, Zone>? {
+        val band = currentBand()
+        var best = Double.MAX_VALUE
+        var found: Street? = null
+        val kx = 111_320.0 * cos(Math.toRadians(lat))
+        val ky = 110_540.0
+        for (s in streets) for (i in 0 until s.lat.size - 1) {
+            val d = segmentDistance((lon - s.lon[i]) * kx, (lat - s.lat[i]) * ky,
+                (s.lon[i + 1] - s.lon[i]) * kx, (s.lat[i + 1] - s.lat[i]) * ky)
+            if (d < best) { best = d; found = s }
+        }
+        val s = found ?: return null
+        if (best > MATCH_METRES) return null
+        return Triple(s.name, s.scores[band], Zone.fromKey(s.zones[band]) ?: Zone.UNVERIFIED)
     }
 
     /** Zone of the nearest street within 40 m, for the current time band. Unknown → Unverified. */

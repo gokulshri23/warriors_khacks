@@ -197,7 +197,8 @@ class SafetySensors(private val ctx: Context, private val zone: () -> Zone?) : S
             stopFlagged = false
         } else if (!stopFlagged && System.currentTimeMillis() - stopSince > 5 * 60_000L) {
             stopFlagged = true
-            RiskEngine.add(ctx, "unusual stop", 15, zone())
+            // standing still 5+ min: High-Risk street → +25 (with the zone's +15 = 40 → "Are you OK?")
+            RiskEngine.add(ctx, "unusual stop", if (zone() == Zone.HIGH_RISK) 25 else 15, zone())
         }
     }
 

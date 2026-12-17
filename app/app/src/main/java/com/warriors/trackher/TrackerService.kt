@@ -57,6 +57,7 @@ class TrackerService : Service(), LocationListener {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        Net.token = prefs.token
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         sensors = SafetySensors(this) { lastZone }
         scream = ScreamDetector(this) {
@@ -186,6 +187,11 @@ class TrackerService : Service(), LocationListener {
             lastRiskyLoc?.let { RatingPrompt.show(this, it.latitude, it.longitude) }
         }
         if (zone == Zone.CAUTION || zone == Zone.HIGH_RISK || zone == Zone.UNVERIFIED) lastRiskyLoc = loc
+        JourneyManager.tick(this, loc, zone)
+        // street name + score for the Home screen (done here, not on the screen, to keep the UI smooth)
+        val st = ZoneMap.streetAt(loc.latitude, loc.longitude)
+        prefs.streetName = st?.first ?: ""
+        prefs.streetScore = st?.second ?: -1
         prefs.currentZoneKey = zone.key
         prefs.currentZone = if (prefs.zoneOverride == "auto")
             "${zone.label} · ${ZoneMap.bandName()} map · ${ZoneMap.streetCount} streets loaded"
@@ -226,6 +232,7 @@ class TrackerService : Service(), LocationListener {
                 conn.readTimeout = 5_000
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
+                Net.auth(conn)
                 conn.outputStream.use { it.write(body.toByteArray()) }
                 val code = conn.responseCode
                 val reply = if (code == 200) conn.inputStream.bufferedReader().use { it.readText() } else ""
@@ -237,6 +244,7 @@ class TrackerService : Service(), LocationListener {
                     if (!alertOpen) AlertManager.clearIfResolved(this)
                 }
                 if (code == 200) "Heartbeat OK at $time (${zone.label})"
+                else if (code == 401) "Not logged in: open the app and log in again"
                 else "Server answered $code at $time"
             } catch (e: Exception) {
                 // Phase 4 adds a queue + SMS fallback here.

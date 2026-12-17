@@ -13,3 +13,4 @@ app/local.properties
 app/.idea/
 *.apk
 *.keystore
+server/photos/
