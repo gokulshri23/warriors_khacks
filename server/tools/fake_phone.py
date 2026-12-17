@@ -11,7 +11,7 @@ import json
 import time
 import urllib.request
 
-SERVER = "http://127.0.0.1:8000"
+SERVER = "http://127.0.0.1:8001"
 
 # A short walk in Trichy (sample points), with the zone at each point.
 ROUTE = [
