@@ -3,87 +3,119 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrackHER Control Room (Simulated)</title>
+<title>TrackHER · Police Portal (Simulated)</title>
 <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
 <link rel="stylesheet" href="/lib/theme.css">
 <style>
-  .inc { border: 1px solid var(--line); border-left: 6px solid var(--grey); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
-  .inc.s1 { border-left-color: var(--amber); } .inc.s2 { border-left-color: var(--red); background: #fff7f7; }
+  .inc { border: 1px solid var(--line); border-left: 5px solid var(--grey); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .inc.s1 { border-left-color: var(--amber); } .inc.s2 { border-left-color: var(--red); background: #fffafa; }
   .inc.lost { border-left-color: #64748b; } .inc.done { opacity: .55; }
   .inc .t { font-weight: 800; font-size: 14px; }
-  #incList { max-height: 520px; overflow-y: auto; }
+  #incList { max-height: 470px; overflow-y: auto; }
 </style>
 </head>
 <body>
+<svg style="display:none">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.93 2h-3.84a.48.48 0 0 0-.48.41l-.36 2.54a7 7 0 0 0-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.73 8.47a.48.48 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></symbol>
+</svg>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="logo">T</div><div><b>Track<span>HER</span></b><small>Control Room · Simulated</small></div></div>
+    <div class="brand"><div class="logo">T</div><div><b>Track<span>HER</span></b><small>Police Portal · simulated</small></div></div>
     <nav class="nav">
-      <a data-page="dash" class="on">Dashboard</a>
-      <a data-page="incidents">Live Incidents</a>
-      <a data-page="streets">Street Safety Map</a>
+      <a data-page="dash" class="on"><svg><use href="#i-home"/></svg>Dashboard</a>
+      <a data-page="incidents"><svg><use href="#i-alert"/></svg>Live Incidents</a>
+      <a data-page="map"><svg><use href="#i-map"/></svg>Safety Map</a>
+      <a data-page="analytics"><svg><use href="#i-chart"/></svg>Analytics</a>
+      <a data-page="settings"><svg><use href="#i-gear"/></svg>Settings</a>
+      <a onclick="logout()"><svg><use href="#i-out"/></svg>Logout</a>
     </nav>
-    <div class="foot"><div id="who" style="margin-bottom:8px"></div>Test responder only.<br>Not connected to 112. Real dispatch needs an official ERSS integration.</div>
+    <div class="foot">
+      <div class="officer"><div class="av" id="av">P</div><div><b id="who" style="color:#fff">Officer</b><div class="online">● Online</div></div></div>
+      <div style="margin-top:10px">Test responder only. Not connected to 112.</div>
+    </div>
   </aside>
 
   <main class="main">
     <div class="top">
-      <div><h1 id="title">Control Room Dashboard</h1><p>Live alerts from TrackHER users · updates every 3 seconds</p></div>
+      <div><h1 id="title">Good evening</h1><p id="sub">Live women-safety alerts from TrackHER users · updates every 3 s</p></div>
       <button id="soundBtn" class="btn btn-ghost" style="margin-left:auto" onclick="enableSound()">Enable alarm sound</button>
       <span class="pill" style="margin-left:0">SIMULATED</span>
     </div>
 
     <div class="kpis">
-      <div class="kpi" style="border-left-color:var(--teal)"><div><b id="kMon">0</b><span>Monitored now</span></div></div>
+      <div class="kpi" style="border-left-color:var(--teal)"><div><b id="kMon">0</b><span>Users monitored now</span></div></div>
       <div class="kpi" style="border-left-color:var(--red)"><div><b id="kOpen">0</b><span>Open alerts</span></div></div>
       <div class="kpi" style="border-left-color:var(--grey)"><div><b id="kLost">0</b><span>Lost contact</span></div></div>
-      <div class="kpi" style="border-left-color:var(--green)"><div><b id="kRes">0</b><span>Resolved today</span></div></div>
+      <div class="kpi" style="border-left-color:var(--green)"><div><b id="kAck">-</b><span>Avg. time to acknowledge</span></div></div>
     </div>
 
-    <!-- dashboard + incidents share the map / list -->
     <section class="page on" id="p-dash">
       <div class="grid2">
         <div class="card">
-          <h3>Live map <span class="muted" style="margin-left:auto" id="mapNote"></span></h3>
+          <h3>Live map <span class="muted" style="margin-left:auto">ring = zone · fill = alert stage</span></h3>
           <div id="map" class="mapbox"></div>
           <div class="legend" style="margin-top:8px">
-            <span><i class="dot" style="background:var(--green)"></i>Secure zone</span>
-            <span><i class="dot" style="background:var(--amber)"></i>Caution</span>
-            <span><i class="dot" style="background:var(--red)"></i>High-Risk</span>
-            <span class="muted">Ring = zone · filled = alert stage</span>
-          </div>
+            <span><i class="dot" style="background:var(--green)"></i>Secure</span><span><i class="dot" style="background:var(--amber)"></i>Caution</span>
+            <span><i class="dot" style="background:var(--red)"></i>High-Risk</span><span><i class="dot" style="background:#64748b"></i>Lost contact</span></div>
         </div>
-        <div class="card">
-          <h3>Incidents</h3>
-          <div id="incList"><div class="muted">No incidents.</div></div>
-        </div>
+        <div class="card"><h3>Incidents</h3><div id="incList"><div class="muted">No incidents.</div></div></div>
       </div>
-      <div class="card" style="margin-top:16px">
-        <h3>Monitored users</h3>
+      <div class="card" style="margin-top:16px"><h3>Monitored users</h3>
         <table><thead><tr><th>Name</th><th>Zone</th><th>State</th><th>Battery</th><th>Last heartbeat</th></tr></thead>
-          <tbody id="users"><tr><td colspan="5" class="muted">Nobody monitored right now.</td></tr></tbody></table>
-      </div>
+          <tbody id="users"><tr><td colspan="5" class="muted">Nobody monitored right now.</td></tr></tbody></table></div>
     </section>
 
     <section class="page" id="p-incidents">
-      <div class="card"><h3>All incidents</h3>
-        <table><thead><tr><th>#</th><th>Type</th><th>User</th><th>Zone</th><th>Stage</th><th>Status</th><th>Time</th><th>Timeline</th><th>Action</th></tr></thead>
-          <tbody id="incTable"></tbody></table>
+      <div class="card"><h3>All incidents
+          <span class="seg" style="margin-left:auto" id="incFilter"><button data-f="all" class="on">All</button><button data-f="open">Open</button><button data-f="acknowledged">Acknowledged</button><button data-f="resolved">Resolved</button></span></h3>
+        <table><thead><tr><th>#</th><th>Type</th><th>User</th><th>Zone</th><th>Stage</th><th>Status</th><th>Raised</th><th>Acknowledged in</th><th>Action</th></tr></thead>
+          <tbody id="incTable"></tbody></table></div>
+    </section>
+
+    <section class="page" id="p-map">
+      <div class="card"><h3>Safety Map <span class="muted">alerts + low-score streets</span>
+          <span class="seg" style="margin-left:auto"><button data-v="heat" class="on">Heatmap</button><button data-v="streets">Streets</button></span></h3>
+        <div id="smap" class="mapbox" style="height:600px"></div>
+        <div class="muted" style="margin-top:6px">Heat = where alerts happened (strong) and where streets score below 40 now (weak). Street scores are estimates from OpenStreetMap.</div>
       </div>
     </section>
 
-    <section class="page" id="p-streets">
-      <div class="card">
-        <h3>Street Safety Map <span class="muted">(from the city data · estimated from OpenStreetMap)</span>
-          <span class="seg" style="margin-left:auto"><button data-band="day">Day</button><button data-band="evening">Evening</button><button data-band="night">Night</button></span></h3>
-        <div id="smap" class="mapbox" style="height:560px"></div>
+    <section class="page" id="p-analytics">
+      <div class="grid2">
+        <div class="card"><h3>Alerts by hour of day</h3><div class="bars" id="byHour"></div><div class="barlabels" id="hourLabels"></div></div>
+        <div class="card"><h3>Alerts by type</h3><div id="byType"></div></div>
       </div>
+      <div class="grid2" style="margin-top:16px">
+        <div class="card"><h3>Response</h3>
+          <div style="display:flex;justify-content:space-around">
+            <div class="stat"><div class="big" id="aTotal">0</div><div class="muted">Incidents total</div></div>
+            <div class="stat"><div class="big" id="aAck">-</div><div class="muted">Avg. acknowledge</div></div>
+            <div class="stat"><div class="big" id="aRes">0%</div><div class="muted">Resolved</div></div></div></div>
+        <div class="card"><h3>Alerts by zone</h3><div id="byZone"></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="p-settings">
+      <div class="card form" style="max-width:520px"><h3>Change password</h3>
+        <label>Current password</label><input type="password" id="op">
+        <label>New password (at least 8 characters)</label><input type="password" id="np">
+        <label>Repeat new password</label><input type="password" id="np2">
+        <div style="margin-top:14px"><button class="btn btn-teal" onclick="changePw()">Update password</button> <span id="pwMsg"></span></div>
+      </div>
+      <div class="card" style="max-width:520px;margin-top:16px"><h3>About this portal</h3>
+        <div class="muted">Simulated control room for the TrackHER demo. Officers see live alerts, lost-contact alarms and incident timelines.
+          Real dispatch would need an authorised integration with ERSS (112). City repair data lives in the separate City portal.</div></div>
     </section>
   </main>
 </div>
 
 <script>
-// ---------- login guard: any 401/403 goes to the login page ----------
+// ---------- login guard ----------
 const ROLE = 'police';
 const _fetch = window.fetch.bind(window);
 window.fetch = async (...args) => {
@@ -93,11 +125,15 @@ window.fetch = async (...args) => {
 };
 fetch('/api/staff/me').then(r => r.json()).then(me => {
   if (me.role !== ROLE) { location.href = '/login/?role=' + ROLE; return; }
-  document.getElementById('who').innerHTML = `Logged in as <b>${me.username}</b> · <a href="#" style="color:#5eead4" onclick="logout()">Log out</a>`;
+  document.getElementById('who').textContent = me.username;
+  document.getElementById('av').textContent = me.username.slice(0, 1).toUpperCase();
 });
 async function logout() { await _fetch('/api/staff/logout', { method: 'POST' }); location.href = '/login/?role=' + ROLE; }
+const h = new Date().getHours();
+document.getElementById('title').textContent = (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ', Officer';
 </script>
 <script src="/lib/leaflet/leaflet.js"></script>
+<script src="/lib/leaflet/leaflet-heat.js"></script>
 <script>
 const ZC = { secure: '#16a34a', caution: '#f59e0b', unverified: '#f59e0b', high_risk: '#dc2626', saved_place: '#3b82f6' };
 const ZN = { secure: 'Secure Zone', caution: 'Caution Zone', unverified: 'Unverified Zone', high_risk: 'High-Risk Zone', saved_place: 'Saved place' };
@@ -106,15 +142,14 @@ const TL = { lost_contact: 'Lost contact', no_reply: 'No reply to safety check',
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const tiles = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+const mins = s => s == null ? '-' : s < 60 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1)} min`;
 
 // ---------- pages ----------
-const TITLES = { dash: 'Control Room Dashboard', incidents: 'Live Incidents', streets: 'Street Safety Map' };
-document.querySelectorAll('.nav a').forEach(a => a.onclick = () => {
+document.querySelectorAll('.nav a[data-page]').forEach(a => a.onclick = () => {
   document.querySelectorAll('.nav a').forEach(x => x.classList.toggle('on', x === a));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + a.dataset.page));
-  document.getElementById('title').textContent = TITLES[a.dataset.page];
-  if (a.dataset.page === 'streets') initStreets();
-  setTimeout(() => { map.invalidateSize(); smap && smap.invalidateSize(); }, 50);
+  if (a.dataset.page === 'map') initSmap();
+  setTimeout(() => { map.invalidateSize(); smap && smap.invalidateSize(); }, 60);
 });
 
 // ---------- alarm sound (T21) ----------
@@ -128,26 +163,25 @@ function beep() { if (!audio) return; const o = audio.createOscillator(), g = au
   o.start(); o.stop(audio.currentTime + 0.35); }
 setInterval(() => { if (needAlarm) beep(); }, 1500);
 
-// ---------- live map ----------
+// ---------- live data ----------
 const map = L.map('map').setView([13.0108, 80.2354], 15); tiles().addTo(map);
-const markers = {}; let openStages = {}, centered = false;
+const markers = {}; let centered = false, incs = [], filter = 'all';
+const ackTime = i => { const e = i.events.find(e => e.text.startsWith('Acknowledged')); return e ? e.ts - i.created : null; };
 
 async function refresh() {
-  const [users, incs] = await Promise.all([(await fetch('/api/live')).json(), (await fetch('/api/incidents')).json()]);
-  const now = Date.now() / 1000;
-  openStages = {};
-  incs.forEach(i => { if (i.status !== 'resolved' && i.type !== 'lost_contact') openStages[i.user_id] = Math.max(openStages[i.user_id] || 0, i.stage); });
+  const [users, list] = await Promise.all([(await fetch('/api/live')).json(), (await fetch('/api/incidents')).json()]);
+  incs = list;
+  const now = Date.now() / 1000, open = {};
+  incs.forEach(i => { if (i.status !== 'resolved' && i.type !== 'lost_contact') open[i.user_id] = Math.max(open[i.user_id] || 0, i.stage); });
   needAlarm = incs.some(i => i.status === 'open' && now - i.created > 180);
-
   document.getElementById('kMon').textContent = users.filter(u => u.seconds_ago < 120 && u.state !== 'lost_contact').length;
   document.getElementById('kOpen').textContent = incs.filter(i => i.status !== 'resolved' && i.type !== 'lost_contact').length;
   document.getElementById('kLost').textContent = incs.filter(i => i.status !== 'resolved' && i.type === 'lost_contact').length;
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  document.getElementById('kRes').textContent = incs.filter(i => i.status === 'resolved' && i.updated * 1000 >= today).length;
+  const acks = incs.map(ackTime).filter(x => x != null);
+  document.getElementById('kAck').textContent = acks.length ? mins(acks.reduce((a, b) => a + b, 0) / acks.length) : '-';
 
-  // map markers
   for (const u of users) {
-    const lost = u.state === 'lost_contact', st = openStages[u.user_id];
+    const lost = u.state === 'lost_contact', st = open[u.user_id];
     const fill = st === 2 ? '#dc2626' : st === 1 ? '#f59e0b' : lost ? '#64748b' : '#ffffff';
     const style = { radius: st ? 12 : 9, color: ZC[u.zone] || '#64748b', weight: 4, fillColor: fill, fillOpacity: 1 };
     const pop = `<b>${esc(u.name)}</b><br>${ZN[u.zone] || esc(u.zone)}<br>Battery ${u.battery}% · seen ${u.seconds_ago}s ago` +
@@ -160,28 +194,24 @@ async function refresh() {
     const lost = u.state === 'lost_contact';
     return `<tr><td><b>${esc(u.name)}</b>${u.simulated ? ' <span class="badge b-grey">simulated</span>' : ''}</td>
       <td><span class="dot" style="background:${ZC[u.zone] || '#94a3b8'}"></span> ${ZN[u.zone] || esc(u.zone)}</td>
-      <td>${lost ? '<span class="badge b-grey">LOST CONTACT</span>' : openStages[u.user_id] ? '<span class="badge b-red">ALERT</span>' : '<span class="badge b-green">OK</span>'}</td>
-      <td>${u.battery}%</td><td>${u.seconds_ago}s ago</td></tr>`;
-  }).join('') : '<tr><td colspan="5" class="muted">Nobody monitored right now.</td></tr>';
+      <td>${lost ? '<span class="badge b-grey">LOST CONTACT</span>' : open[u.user_id] ? '<span class="badge b-red">ALERT</span>' : '<span class="badge b-green">OK</span>'}</td>
+      <td>${u.battery}%</td><td>${u.seconds_ago}s ago</td></tr>`; }).join('') : '<tr><td colspan="5" class="muted">Nobody monitored right now.</td></tr>';
 
-  // incident cards
-  const card = i => {
+  const SB = { open: 'b-red', acknowledged: 'b-amber', resolved: 'b-green' };
+  document.getElementById('incList').innerHTML = incs.length ? incs.map(i => {
     const cls = i.status === 'resolved' ? 'done' : i.type === 'lost_contact' ? 'lost' : i.stage >= 2 ? 's2' : 's1';
     const stage = i.type === 'lost_contact' ? '' : `<span class="badge ${i.stage >= 2 ? 'b-red' : 'b-amber'}">STAGE ${i.stage}</span> `;
-    const status = { open: 'b-red', acknowledged: 'b-amber', resolved: 'b-green' }[i.status] || 'b-grey';
-    return `<div class="inc ${cls}">
-      <div class="t">${stage}${TL[i.type] || esc(i.type)} · ${esc(i.name)}</div>
-      <div class="muted">${ZN[i.zone] || esc(i.zone)} · ${clock(i.created)} · <span class="badge ${status}">${i.status.toUpperCase()}</span>
-        · <a target="_blank" href="https://maps.google.com/?q=${i.lat},${i.lon}">location ↗</a></div>
-      <ul class="timeline">${i.events.map(e => `<li>${clock(e.ts)} · ${esc(e.text)}</li>`).join('')}</ul>
-      ${actions(i)}</div>`;
-  };
-  document.getElementById('incList').innerHTML = incs.length ? incs.map(card).join('') : '<div class="muted">No incidents.</div>';
-  document.getElementById('incTable').innerHTML = incs.map(i => `<tr>
-      <td>#${i.id}</td><td>${TL[i.type] || esc(i.type)}</td><td>${esc(i.name)}</td><td>${ZN[i.zone] || esc(i.zone)}</td>
-      <td>${i.type === 'lost_contact' ? '-' : i.stage}</td>
-      <td><span class="badge ${{ open: 'b-red', acknowledged: 'b-amber', resolved: 'b-green' }[i.status]}">${i.status}</span></td>
-      <td>${clock(i.created)}</td><td class="muted">${i.events.length} events</td><td>${actions(i)}</td></tr>`).join('');
+    return `<div class="inc ${cls}"><div class="t">${stage}${TL[i.type] || esc(i.type)} · ${esc(i.name)}</div>
+      <div class="muted">${ZN[i.zone] || esc(i.zone)} · ${clock(i.created)} · <span class="badge ${SB[i.status]}">${i.status.toUpperCase()}</span>
+        · <a target="_blank" href="https://maps.google.com/?q=${i.lat},${i.lon}">location</a></div>
+      <ul class="timeline">${i.events.map(e => `<li>${clock(e.ts)} · ${esc(e.text)}</li>`).join('')}</ul>${actions(i)}</div>`;
+  }).join('') : '<div class="muted">No incidents.</div>';
+  const shown = incs.filter(i => filter === 'all' || i.status === filter);
+  document.getElementById('incTable').innerHTML = shown.map(i => `<tr><td>#${i.id}</td><td>${TL[i.type] || esc(i.type)}</td>
+      <td>${esc(i.name)}</td><td>${ZN[i.zone] || esc(i.zone)}</td><td>${i.type === 'lost_contact' ? '-' : i.stage}</td>
+      <td><span class="badge ${SB[i.status]}">${i.status}</span></td><td>${clock(i.created)}</td><td>${mins(ackTime(i))}</td>
+      <td>${actions(i)}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">No incidents.</td></tr>';
+  analytics();
 }
 function actions(i) {
   if (i.status === 'resolved') return '';
@@ -189,28 +219,60 @@ function actions(i) {
          `<button class="btn btn-green" onclick="act(${i.id},'resolve')">Resolve</button>`;
 }
 async function act(id, a) { await fetch(`/api/incidents/${id}/${a}`, { method: 'POST' }); refresh(); }
+document.querySelectorAll('#incFilter button').forEach(b => b.onclick = () => {
+  filter = b.dataset.f; document.querySelectorAll('#incFilter button').forEach(x => x.classList.toggle('on', x === b)); refresh(); });
 refresh(); setInterval(() => refresh().catch(console.log), 3000);
 
-// ---------- street safety map (read-only) ----------
-let smap = null, zones = null, band = 'night', lines = [];
-async function initStreets() {
-  if (!smap) { smap = L.map('smap').setView([13.0108, 80.2354], 15); tiles().addTo(smap); }
-  if (!zones) {
-    zones = await (await fetch('/api/zones')).json(); band = zones.current_band;
-    if (zones.areas.length) smap.setView(zones.areas[0].centre, 15);
-  }
-  drawStreets();
+// ---------- analytics (real counts from incidents) ----------
+function analytics() {
+  const hours = Array(24).fill(0); incs.forEach(i => hours[new Date(i.created * 1000).getHours()]++);
+  const mx = Math.max(1, ...hours);
+  document.getElementById('byHour').innerHTML = hours.map(v => `<div style="height:${v / mx * 100}%"><span>${v || ''}</span></div>`).join('');
+  document.getElementById('hourLabels').innerHTML = hours.map((_, i) => `<span>${i % 3 === 0 ? i : ''}</span>`).join('');
+  const hb = (obj, names) => { const tot = Math.max(1, ...Object.values(obj));
+    return Object.entries(obj).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
+      `<div class="hbar"><span>${esc(names[k] || k)}</span><div class="t"><div style="width:${v / tot * 100}%"></div></div><b>${v}</b></div>`).join('') || '<div class="muted">No data yet.</div>'; };
+  const byType = {}, byZone = {};
+  incs.forEach(i => { byType[i.type] = (byType[i.type] || 0) + 1; byZone[i.zone || 'unknown'] = (byZone[i.zone || 'unknown'] || 0) + 1; });
+  document.getElementById('byType').innerHTML = hb(byType, TL);
+  document.getElementById('byZone').innerHTML = hb(byZone, ZN);
+  const acks = incs.map(ackTime).filter(x => x != null);
+  document.getElementById('aTotal').textContent = incs.length;
+  document.getElementById('aAck').textContent = acks.length ? mins(acks.reduce((a, b) => a + b, 0) / acks.length) : '-';
+  document.getElementById('aRes').textContent = incs.length ? Math.round(100 * incs.filter(i => i.status === 'resolved').length / incs.length) + '%' : '0%';
 }
-function drawStreets() {
-  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.band === band));
-  lines.forEach(l => smap.removeLayer(l)); lines = [];
-  for (const s of zones.streets) {
-    const b = s.bands[band];
-    lines.push(L.polyline(s.coords, { color: ZC[b.zone], weight: 5, opacity: .85 }).addTo(smap)
-      .bindTooltip(`${esc(s.name)} · ${b.score}/100 · ${ZN[b.zone]}`));
+
+// ---------- safety map: heatmap / streets ----------
+let smap = null, heatLayer = null, streetLayers = [], view = 'heat';
+async function initSmap() {
+  if (!smap) { smap = L.map('smap').setView(map.getCenter(), 14); tiles().addTo(smap); }
+  const hp = await (await fetch('/api/heat')).json();
+  if (heatLayer) smap.removeLayer(heatLayer);
+  heatLayer = L.heatLayer(hp.points, { radius: 28, blur: 22, maxZoom: 17, gradient: { 0.3: '#22c55e', 0.6: '#f59e0b', 1: '#dc2626' } });
+  if (!streetLayers.length) {
+    const z = await (await fetch('/api/zones')).json();
+    for (const s of z.streets) streetLayers.push(L.polyline(s.coords, { color: ZC[s.bands[z.current_band].zone], weight: 5, opacity: .85 })
+      .bindTooltip(`${esc(s.name)} · ${s.bands[z.current_band].score}/100`));
+    if (z.areas.length && !centered) smap.setView(z.areas[0].centre, 15);
   }
+  draw();
 }
-document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { band = b.dataset.band; drawStreets(); });
+function draw() {
+  if (heatLayer) { if (view === 'heat') heatLayer.addTo(smap); else smap.removeLayer(heatLayer); }
+  streetLayers.forEach(l => view === 'streets' ? l.addTo(smap) : smap.removeLayer(l));
+}
+document.querySelectorAll('#p-map .seg button').forEach(b => b.onclick = () => {
+  view = b.dataset.v; document.querySelectorAll('#p-map .seg button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+
+// ---------- settings: change password ----------
+async function changePw() {
+  const m = document.getElementById('pwMsg'), np = document.getElementById('np').value;
+  if (np !== document.getElementById('np2').value) { m.className = 'bad'; m.textContent = 'New passwords do not match'; return; }
+  const r = await _fetch('/api/staff/password', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ old_password: document.getElementById('op').value, new_password: np }) });
+  const d = await r.json().catch(() => ({}));
+  m.className = r.ok ? 'ok' : 'bad'; m.textContent = r.ok ? 'Password updated' : (d.detail || 'Failed');
+}
 </script>
 </body>
 </html>

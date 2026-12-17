@@ -3,122 +3,152 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrackHER City Administration</title>
+<title>TrackHER · City Administration</title>
 <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
 <link rel="stylesheet" href="/lib/theme.css">
 <style>
   .detail .row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 13px; }
   .bar { height: 7px; border-radius: 4px; background: #e2e8f0; margin: 2px 0 6px; } .bar div { height: 100%; border-radius: 4px; background: var(--teal2); }
   .projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-  .proj { border: 2px solid var(--line); border-radius: 12px; padding: 10px; font-size: 13px; }
-  .proj.pick { border-color: var(--teal); background: #f0fdfa; }
-  .proj b { display: block; margin-bottom: 4px; }
-  .rec { background: #ecfdf5; border-radius: 12px; padding: 14px; }
-  .donut { width: 130px; height: 130px; border-radius: 50%; display: grid; place-items: center; margin: 6px auto; }
-  .donut div { width: 92px; height: 92px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-weight: 800; font-size: 22px; }
-  .steps { display: flex; gap: 4px; margin: 6px 0; }
-  .steps span { flex: 1; height: 6px; border-radius: 3px; background: #e2e8f0; } .steps span.on { background: var(--teal); }
+  .proj { border: 2px solid var(--line); border-radius: 10px; padding: 10px; font-size: 13px; }
+  .proj.pick { border-color: var(--teal); background: #f0fdfa; } .proj b { display: block; margin-bottom: 4px; }
+  .rec { background: #ecfdf5; border-radius: 10px; padding: 14px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; place-items: center; z-index: 9999; }
+  #lightbox img { max-width: 80vw; max-height: 80vh; border-radius: 10px; }
 </style>
 </head>
 <body>
+<svg style="display:none">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14c1.1 0 2 .9 2 2v1h-9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9zm-9-2h10V8H12v8zm4-2.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.93 2h-3.84a.48.48 0 0 0-.48.41l-.36 2.54a7 7 0 0 0-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.73 8.47a.48.48 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></symbol>
+</svg>
+<div id="lightbox" onclick="this.style.display='none'"><img id="lbImg"></div>
 <div class="app">
   <aside class="side">
     <div class="brand"><div class="logo">T</div><div><b>Track<span>HER</span></b><small>City Administration</small></div></div>
     <nav class="nav">
-      <a data-page="dash" class="on">Dashboard</a>
-      <a data-page="map">Street Safety Map</a>
-      <a data-page="tickets">Reports &amp; Tickets</a>
-      <a data-page="budget">Budget Planner</a>
-      <a data-page="history">Repair History</a>
+      <a data-page="dash" class="on"><svg><use href="#i-home"/></svg>Dashboard</a>
+      <a data-page="map"><svg><use href="#i-chart"/></svg>Street Safety Monitoring</a>
+      <a data-page="tickets"><svg><use href="#i-alert"/></svg>Complaints</a>
+      <a data-page="budget"><svg><use href="#i-wallet"/></svg>Budget Planner</a>
+      <a data-page="repair"><svg><use href="#i-wrench"/></svg>Repair Tracking</a>
+      <a data-page="history"><svg><use href="#i-history"/></svg>Audit History</a>
+      <a data-page="settings"><svg><use href="#i-gear"/></svg>Settings</a>
+      <a onclick="logout()"><svg><use href="#i-out"/></svg>Logout</a>
     </nav>
-    <div class="foot"><div id="who" style="margin-bottom:8px"></div>Monitor · Plan · Repair · Verify<br>No personal data: streets, not people.</div>
+    <div class="foot">
+      <div class="officer"><div class="av" id="av">C</div><div><b id="who" style="color:#fff">City officer</b><div class="online">● Online</div></div></div>
+      <div style="margin-top:10px">Monitor · Plan · Repair · Verify<br>Streets, not people: no personal data here.</div>
+    </div>
   </aside>
 
   <main class="main">
     <div class="top">
-      <div><h1 id="title">City Safety Dashboard</h1><p id="sub">Street safety from OpenStreetMap + resident reports</p></div>
+      <div><h1 id="title">TrackHER · City Administration Dashboard</h1><p id="sub">Monitor · Plan · Repair · Verify</p></div>
       <select id="area" style="margin-left:auto;padding:8px;border-radius:8px;border:1px solid var(--line)"></select>
       <span class="seg"><button data-band="day">Day</button><button data-band="evening">Evening</button><button data-band="night">Night</button></span>
     </div>
 
     <div class="kpis">
-      <div class="kpi" style="border-left-color:var(--teal)"><div><b id="kStreets">0</b><span>Streets mapped</span></div></div>
-      <div class="kpi" style="border-left-color:var(--red)"><div><b id="kRisk">0</b><span id="kRiskL">High-Risk streets</span></div></div>
+      <div class="kpi" style="border-left-color:var(--teal)"><div><b id="kTotal">0</b><span>Total reports</span></div></div>
       <div class="kpi" style="border-left-color:var(--amber)"><div><b id="kOpen">0</b><span>Open tickets</span></div></div>
-      <div class="kpi" style="border-left-color:var(--green)"><div><b id="kFixed">0</b><span>Repairs confirmed</span></div></div>
+      <div class="kpi" style="border-left-color:var(--green)"><div><b id="kFixed">0</b><span>Repairs completed</span></div></div>
+      <div class="kpi" style="border-left-color:var(--red)"><div><b id="kRisk">0</b><span id="kRiskL">High-Risk streets now</span></div></div>
     </div>
 
     <!-- DASHBOARD -->
     <section class="page on" id="p-dash">
       <div class="grid2">
-        <div class="card"><h3>Street safety <span class="muted" id="bandNote"></span></h3>
-          <div id="dmap" class="mapbox"></div>
-          <div class="legend" style="margin-top:8px"><span><i class="dot" style="background:var(--green)"></i>Secure 70-100</span>
-            <span><i class="dot" style="background:var(--amber)"></i>Caution 40-69</span><span><i class="dot" style="background:var(--red)"></i>High-Risk 0-39</span>
-            <span><i class="dot" style="background:#8b5cf6"></i>Resident report</span></div>
-          <div class="muted">Scores estimated from OpenStreetMap (lighting, open places, visibility, distance to help) · not audited · low confidence</div>
+        <div>
+          <div class="card"><h3>Women's safety across the area <span class="muted" id="bandNote"></span></h3>
+            <div id="dmap" class="mapbox" style="height:360px"></div>
+            <div class="legend" style="margin-top:8px"><span><i class="dot" style="background:var(--green)"></i>Secure 70-100</span>
+              <span><i class="dot" style="background:var(--amber)"></i>Caution 40-69</span><span><i class="dot" style="background:var(--red)"></i>High-Risk 0-39</span>
+              <span><i class="dot" style="background:#8b5cf6"></i>Report</span></div></div>
+          <div class="card" style="margin-top:16px"><h3>Complaint tickets <a class="muted" style="margin-left:auto;cursor:pointer" onclick="goPage('tickets')">View all →</a></h3>
+            <table><thead><tr><th>#</th><th>Issue</th><th>Location</th><th>Status</th></tr></thead><tbody id="dashTickets"></tbody></table></div>
+          <div class="card" style="margin-top:16px"><h3>Repair tracking <span class="muted" id="rtName"></span></h3><div id="dashStepper" class="muted">No open repairs.</div></div>
         </div>
         <div>
-          <div class="card"><h3>Safety insights</h3>
-            <div class="detail">
-              <div class="row"><span>Average score now</span><b id="avgScore">-</b></div>
-              <div class="row"><span>Day / Evening / Night average</span><b id="avgBands">-</b></div>
-              <div class="row"><span>Streets with resident ratings</span><b id="rated">0</b></div>
-              <div class="row"><span>Data source</span><span class="badge b-amber">Estimated · OpenStreetMap</span></div>
-            </div></div>
-          <div class="card" style="margin-top:14px"><h3>Latest tickets</h3><div id="dashTickets" class="muted">No reports yet.</div></div>
-          <div class="card" style="margin-top:14px"><h3>Budget planner</h3><div id="dashPlan" class="muted"></div></div>
+          <div class="card"><h3>Street safety insights</h3>
+            <div class="grid3">
+              <div class="stat"><div class="ring" id="ringScore"><div id="avgScore">-</div></div><div class="muted">Avg. safety score now</div></div>
+              <div class="stat"><div class="ring" style="background:conic-gradient(var(--amber) 90deg,#e2e8f0 0)"><div style="font-size:14px">Estimated</div></div><div class="muted">Data confidence (OSM, not audited)</div></div>
+              <div class="stat"><div class="big" style="font-size:20px;margin-top:38px" id="lastData">-</div><div class="muted">Street data updated</div></div>
+            </div>
+            <div class="muted" style="margin-top:6px">Day / Evening / Night average: <b id="avgBands">-</b> · Streets with resident ratings: <b id="rated">0</b></div></div>
+          <div class="card" style="margin-top:16px"><h3>Budget planner</h3>
+            <div style="display:flex;gap:8px;align-items:center"><span>Budget (₹)</span><input id="budget2" type="number" step="5000" value="50000" style="width:130px">
+              <button class="btn btn-teal" onclick="document.getElementById('budget').value=document.getElementById('budget2').value;plan()">Plan projects</button></div>
+            <div class="rec" style="margin-top:10px" id="dashPlan"></div></div>
+          <div class="card" style="margin-top:16px"><h3>Repair history &amp; resident confirmation</h3>
+            <table><thead><tr><th>Confirmed</th><th>Issue</th><th>Street</th><th>Resident</th></tr></thead><tbody id="dashHistory"></tbody></table></div>
         </div>
       </div>
     </section>
 
-    <!-- MAP -->
+    <!-- MONITORING -->
     <section class="page" id="p-map">
       <div class="grid2">
-        <div class="card"><div id="mmap" class="mapbox" style="height:600px"></div></div>
+        <div class="card"><h3>Street safety monitoring <span class="seg" style="margin-left:auto"><button data-v="streets" class="on">Streets</button><button data-v="heat">Heatmap</button></span></h3>
+          <div id="mmap" class="mapbox" style="height:590px"></div></div>
         <div class="card detail" id="detail"><h3>Street details</h3><div class="muted">Click a street on the map.</div></div>
       </div>
     </section>
 
-    <!-- TICKETS -->
+    <!-- COMPLAINTS -->
     <section class="page" id="p-tickets">
-      <div class="card"><h3>Resident reports &amp; tickets <span class="muted">(anonymous · 3 reports on one street = flagged)</span></h3>
-        <table><thead><tr><th>Ticket</th><th>Issue</th><th>Street</th><th>Time band</th><th>Progress</th><th>Status</th><th>History</th><th>Action</th></tr></thead>
-          <tbody id="ticketRows"><tr><td colspan="8" class="muted">No reports yet. Residents report from the TrackHER app.</td></tr></tbody></table>
-      </div>
+      <div class="card"><h3>Complaints &amp; tickets <span class="muted">anonymous · 3 reports on one street = flagged</span>
+          <span class="seg" style="margin-left:auto" id="tFilter"><button data-f="all" class="on">All</button><button data-f="pending">Pending</button><button data-f="progress">In progress</button><button data-f="done">Resolved</button></span></h3>
+        <table><thead><tr><th>Ticket</th><th>Photo</th><th>Issue</th><th>Street</th><th>Reported</th><th>Status</th><th>History</th><th>Action</th></tr></thead>
+          <tbody id="ticketRows"></tbody></table></div>
     </section>
 
     <!-- BUDGET -->
     <section class="page" id="p-budget">
       <div class="grid2">
         <div class="card"><h3>Budget planner · night safety</h3>
-          <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
-            <span>Budget (₹)</span><input id="budget" type="number" step="5000" value="50000" style="width:140px">
-            <span class="muted">The best combination is recalculated as you type.</span></div>
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><span>Enter budget (₹)</span>
+            <input id="budget" type="number" step="5000" value="50000" style="width:140px"><span class="muted">Best combination updates as you type.</span></div>
           <div class="projects" id="projects"></div>
-          <p class="muted">Sample cost estimates. Each street weighted equally; the gain is the estimated change in that
-            street's night score, not a crime prediction. Published scores change only after a fresh audit.</p>
-        </div>
-        <div class="card"><h3>Recommended plan</h3>
-          <div class="rec" id="rec"></div>
-          <div class="donut" id="donut"><div id="donutTxt">0%</div></div>
-          <div class="muted" style="text-align:center" id="donutNote"></div>
-        </div>
+          <p class="muted">Sample cost estimates. Each street weighted equally; gain = estimated change in that street's night score, not a crime prediction.</p></div>
+        <div class="card"><h3>Recommended plan</h3><div class="rec" id="rec"></div>
+          <div class="ring" id="donut" style="width:130px;height:130px;margin-top:12px"><div id="donutTxt" style="width:94px;height:94px">0%</div></div>
+          <div class="muted" style="text-align:center" id="donutNote"></div></div>
       </div>
     </section>
 
-    <!-- HISTORY -->
+    <!-- REPAIR TRACKING -->
+    <section class="page" id="p-repair"><div class="card"><h3>Repair tracking</h3><div id="repairList" class="muted">No open repairs.</div></div></section>
+
+    <!-- AUDIT HISTORY -->
     <section class="page" id="p-history">
       <div class="card"><h3>Repairs confirmed by residents</h3>
-        <table><thead><tr><th>Ticket</th><th>Issue</th><th>Street</th><th>Reported</th><th>Confirmed</th><th>Days to fix</th></tr></thead>
-          <tbody id="historyRows"><tr><td colspan="6" class="muted">No confirmed repairs yet.</td></tr></tbody></table>
-      </div>
+        <table><thead><tr><th>Ticket</th><th>Issue</th><th>Street</th><th>Reported</th><th>Confirmed</th><th>Days to fix</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+      <div class="card" style="margin-top:16px"><h3>Audit log (every status change)</h3><ul class="timeline" id="auditLog"></ul></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="p-settings">
+      <div class="card form" style="max-width:520px"><h3>Change password</h3>
+        <label>Current password</label><input type="password" id="op">
+        <label>New password (at least 8 characters)</label><input type="password" id="np">
+        <label>Repeat new password</label><input type="password" id="np2">
+        <div style="margin-top:14px"><button class="btn btn-teal" onclick="changePw()">Update password</button> <span id="pwMsg"></span></div></div>
+      <div class="card" style="max-width:520px;margin-top:16px"><h3>Data sources</h3><div class="muted">Street scores: OpenStreetMap (lit roads, lamps, open places and hours, police/hospital distance), labelled estimated.
+        Residents: anonymous reports with photos and 1-tap ratings from the TrackHER app. Rebuild street data with <code>tools/build_zones.py</code>.</div></div>
     </section>
   </main>
 </div>
 
 <script>
-// ---------- login guard: any 401/403 goes to the login page ----------
 const ROLE = 'city';
 const _fetch = window.fetch.bind(window);
 window.fetch = async (...args) => {
@@ -128,27 +158,27 @@ window.fetch = async (...args) => {
 };
 fetch('/api/staff/me').then(r => r.json()).then(me => {
   if (me.role !== ROLE) { location.href = '/login/?role=' + ROLE; return; }
-  document.getElementById('who').innerHTML = `Logged in as <b>${me.username}</b> · <a href="#" style="color:#5eead4" onclick="logout()">Log out</a>`;
+  document.getElementById('who').textContent = me.username;
+  document.getElementById('av').textContent = me.username.slice(0, 1).toUpperCase();
 });
 async function logout() { await _fetch('/api/staff/logout', { method: 'POST' }); location.href = '/login/?role=' + ROLE; }
 </script>
 <script src="/lib/leaflet/leaflet.js"></script>
+<script src="/lib/leaflet/leaflet-heat.js"></script>
 <script>
 const ZC = { secure: '#16a34a', caution: '#f59e0b', high_risk: '#dc2626' };
 const ZN = { secure: 'Secure Zone', caution: 'Caution Zone', high_risk: 'High-Risk Zone' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tm = ts => new Date(ts * 1000).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 const tiles = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' });
-let data = null, projects = [], reports = [], band = 'night', picked = new Set();
+const tk = r => `#${String(r.id).padStart(4, '0')}`;
+let data = null, projects = [], reports = [], band = 'night', picked = new Set(), tfilter = 'all', mview = 'streets', heatLayer = null;
 
-// ---------- pages ----------
-const TITLES = { dash: 'City Safety Dashboard', map: 'Street Safety Map', tickets: 'Reports & Tickets',
-                 budget: 'Budget Planner', history: 'Repair History' };
-document.querySelectorAll('.nav a').forEach(a => a.onclick = () => {
+function goPage(name) { document.querySelector(`.nav a[data-page="${name}"]`).click(); }
+document.querySelectorAll('.nav a[data-page]').forEach(a => a.onclick = () => {
   document.querySelectorAll('.nav a').forEach(x => x.classList.toggle('on', x === a));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + a.dataset.page));
-  document.getElementById('title').textContent = TITLES[a.dataset.page];
-  setTimeout(() => { dmap.invalidateSize(); mmap.invalidateSize(); }, 50);
+  setTimeout(() => { dmap.invalidateSize(); mmap.invalidateSize(); }, 60);
 });
 
 // ---------- maps ----------
@@ -156,26 +186,30 @@ const dmap = L.map('dmap'), mmap = L.map('mmap');
 tiles().addTo(dmap); tiles().addTo(mmap);
 let layers = [];
 function draw() {
-  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.band === band));
+  document.querySelectorAll('.top .seg button').forEach(b => b.classList.toggle('on', b.dataset.band === band));
   document.getElementById('bandNote').textContent = '· ' + band;
   layers.forEach(l => l.remove()); layers = [];
   const planned = new Set([...picked].map(id => projects.find(p => p.project_id === id)?.street_id));
   for (const s of data.streets) {
     const b = s.bands[band];
-    for (const m of [dmap, mmap]) {
-      const l = L.polyline(s.coords, { color: ZC[b.zone], weight: planned.has(s.id) ? 9 : 5, opacity: .85,
-                                      dashArray: planned.has(s.id) ? '10 6' : null }).addTo(m);
+    for (const m of (mview === 'streets' ? [dmap, mmap] : [dmap])) {
+      const l = L.polyline(s.coords, { color: ZC[b.zone], weight: planned.has(s.id) ? 9 : 5, opacity: .85, dashArray: planned.has(s.id) ? '10 6' : null }).addTo(m);
       l.bindTooltip(`${esc(s.name)} · ${b.score}/100`); l.on('click', () => showDetail(s)); layers.push(l);
     }
   }
-  for (const r of reports) for (const m of [dmap, mmap]) {
-    layers.push(L.circleMarker([r.lat, r.lon], { radius: 7, color: '#fff', weight: 2, fillOpacity: 1,
+  for (const r of reports) for (const m of [dmap, mmap]) layers.push(L.circleMarker([r.lat, r.lon], { radius: 7, color: '#fff', weight: 2, fillOpacity: 1,
       fillColor: r.status === 'confirmed' ? '#16a34a' : ['flagged', 'reopened'].includes(r.status) ? '#dc2626' : '#8b5cf6' })
-      .addTo(m).bindTooltip(`TKT-${String(r.id).padStart(4, '0')} · ${esc(r.category)}`));
-  }
+      .addTo(m).bindTooltip(`${tk(r)} · ${esc(r.category)}`));
   kpis();
 }
-document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { band = b.dataset.band; draw(); });
+document.querySelectorAll('.top .seg button').forEach(b => b.onclick = () => { band = b.dataset.band; draw(); });
+document.querySelectorAll('#p-map .seg button').forEach(b => b.onclick = async () => {
+  mview = b.dataset.v; document.querySelectorAll('#p-map .seg button').forEach(x => x.classList.toggle('on', x === b));
+  if (heatLayer) { mmap.removeLayer(heatLayer); heatLayer = null; }
+  if (mview === 'heat') { const hp = await (await fetch('/api/heat')).json();
+    heatLayer = L.heatLayer(hp.points, { radius: 28, blur: 22, maxZoom: 17, gradient: { 0.3: '#22c55e', 0.6: '#f59e0b', 1: '#dc2626' } }).addTo(mmap); }
+  draw();
+});
 
 function bar(v) { return `<div class="bar"><div style="width:${v * 10}%"></div></div>`; }
 function showDetail(s) {
@@ -184,70 +218,92 @@ function showDetail(s) {
      <span class="badge ${s.bands[b].zone === 'secure' ? 'b-green' : s.bands[b].zone === 'caution' ? 'b-amber' : 'b-red'}">${ZN[s.bands[b].zone]}</span></span></div>`).join('');
   const ratings = Object.entries(s.ratings || {}).map(([b, r]) => `${b}: ${r.count}× avg ${r.avg}/3`).join(' · ');
   document.getElementById('detail').innerHTML = `<h3>${esc(s.name)}</h3><div class="muted">${esc(s.class)} road · ${s.length_m} m</div>
-    <div style="margin:8px 0">${rows}</div>
-    <b style="font-size:13px">Factors (${band})</b>
+    <div style="margin:8px 0">${rows}</div><b style="font-size:13px">Factors (${band})</b>
     <div class="row"><span>Lighting</span><span>${f.lighting}/10</span></div>${bar(f.lighting)}
     <div class="row"><span>People / open places</span><span>${f.crowd}/10</span></div>${bar(f.crowd)}
     <div class="row"><span>Visibility</span><span>${f.visibility}/10</span></div>${bar(f.visibility)}
     <div class="row"><span>Distance to police / hospital</span><span>${f.help_km} km</span></div>
     <div class="muted" style="margin-top:8px">lit tag: ${esc(s.lit_tag)} · lamps mapped: ${s.lamps} · places nearby: ${s.places_nearby}<br>
       open reports: ${s.reports} · resident ratings: ${ratings || 'none yet'}<br>${esc(s.source)} · confidence ${esc(s.confidence)}</div>`;
-  document.querySelector('.nav a[data-page="map"]').click();
+  goPage('map');
 }
 
-// ---------- KPIs ----------
 function kpis() {
   const st = data.streets;
-  document.getElementById('kStreets').textContent = st.length;
-  document.getElementById('kRisk').textContent = st.filter(s => s.bands[band].zone === 'high_risk').length;
-  document.getElementById('kRiskL').textContent = `High-Risk streets (${band})`;
+  document.getElementById('kTotal').textContent = reports.length;
   document.getElementById('kOpen').textContent = reports.filter(r => r.status !== 'confirmed').length;
   document.getElementById('kFixed').textContent = reports.filter(r => r.status === 'confirmed').length;
-  const avg = b => st.length ? Math.round(st.reduce((a, s) => a + s.bands[b].score, 0) / st.length) : '-';
-  document.getElementById('avgScore').textContent = `${avg(band)}/100`;
+  document.getElementById('kRisk').textContent = st.filter(s => s.bands[band].zone === 'high_risk').length;
+  document.getElementById('kRiskL').textContent = `High-Risk streets (${band})`;
+  const avg = b => st.length ? Math.round(st.reduce((a, s) => a + s.bands[b].score, 0) / st.length) : 0;
+  const a = avg(band);
+  document.getElementById('avgScore').textContent = st.length ? a : '-';
+  document.getElementById('ringScore').style.background = `conic-gradient(${a >= 70 ? '#16a34a' : a >= 40 ? '#f59e0b' : '#dc2626'} ${a * 3.6}deg, #e2e8f0 0)`;
   document.getElementById('avgBands').textContent = `${avg('day')} / ${avg('evening')} / ${avg('night')}`;
   document.getElementById('rated').textContent = st.filter(s => Object.keys(s.ratings || {}).length).length;
 }
 
-// ---------- tickets (T28-T32) ----------
+// ---------- tickets ----------
 const ORDER = ['submitted', 'reviewed', 'in_repair', 'fixed', 'confirmed'];
-const NEXT = { submitted: ['reviewed'], flagged: ['reviewed'], reviewed: ['in_repair'], in_repair: ['fixed'],
-               fixed: ['confirmed', 'reopened'], reopened: ['reviewed'], confirmed: [] };
+const STEP_NAMES = ['Report submitted', 'Inspection', 'In progress', 'Fixed', 'Resident confirmed'];
+const NEXT = { submitted: ['reviewed'], flagged: ['reviewed'], reviewed: ['in_repair'], in_repair: ['fixed'], fixed: ['confirmed', 'reopened'], reopened: ['reviewed'], confirmed: [] };
 const BTN = { reviewed: 'Review', in_repair: 'Start repair', fixed: 'Mark fixed', confirmed: 'Resident confirms', reopened: 'Resident reopens' };
 const SB = { submitted: 'b-blue', flagged: 'b-red', reviewed: 'b-amber', in_repair: 'b-amber', fixed: 'b-teal', confirmed: 'b-green', reopened: 'b-red' };
+const SL = { submitted: 'Pending', flagged: 'Flagged', reviewed: 'Under review', in_repair: 'In progress', fixed: 'Fixed', confirmed: 'Resolved', reopened: 'Reopened' };
+const stepIdx = r => Math.max(0, ORDER.indexOf(['flagged', 'reopened'].includes(r.status) ? 'submitted' : r.status));
+function stepper(r) {
+  const k = stepIdx(r);
+  return `<div class="stepper">${STEP_NAMES.map((n, i) => { const e = r.events.find(e => e.text.startsWith(['Submitted', 'Reviewed', 'Repair started', 'Marked fixed', 'Residents confirmed'][i]));
+    return `<div class="s ${i <= k ? 'on' : ''}"><i></i>${n}<br><span class="muted">${e ? tm(e.ts) : ''}</span></div>`; }).join('')}</div>`;
+}
+const hasPhoto = r => r.events.some(e => e.text === 'Photo attached');
+function showPhoto(id) { document.getElementById('lbImg').src = `/api/reports/${id}/photo`; document.getElementById('lightbox').style.display = 'grid'; }
+
 async function loadTickets() {
   reports = await (await fetch('/api/reports')).json();
-  const tk = r => `TKT-${String(r.id).padStart(4, '0')}`;
-  const steps = r => { const k = Math.max(0, ORDER.indexOf(r.status === 'flagged' || r.status === 'reopened' ? 'submitted' : r.status));
-    return `<div class="steps">${ORDER.map((_, i) => `<span class="${i <= k ? 'on' : ''}"></span>`).join('')}</div>`; };
-  document.getElementById('ticketRows').innerHTML = reports.length ? reports.map(r => `<tr>
-      <td><b>${tk(r)}</b></td><td>${esc(r.category)}${r.note ? `<div class="muted">“${esc(r.note)}”</div>` : ''}</td>
-      <td>${esc(r.street_name)}</td><td>${r.band}</td><td style="min-width:110px">${steps(r)}</td>
-      <td><span class="badge ${SB[r.status]}">${r.status.replace('_', ' ').toUpperCase()}</span></td>
+  const want = r => tfilter === 'all' || (tfilter === 'pending' && ['submitted', 'flagged', 'reopened'].includes(r.status)) ||
+    (tfilter === 'progress' && ['reviewed', 'in_repair', 'fixed'].includes(r.status)) || (tfilter === 'done' && r.status === 'confirmed');
+  const rows = reports.filter(want);
+  document.getElementById('ticketRows').innerHTML = rows.length ? rows.map(r => `<tr>
+      <td><b>${tk(r)}</b></td><td>${hasPhoto(r) ? `<img class="thumb" src="/api/reports/${r.id}/photo" onclick="showPhoto(${r.id})">` : '<span class="muted">—</span>'}</td>
+      <td>${esc(r.category)}${r.note ? `<div class="muted">“${esc(r.note)}”</div>` : ''}</td><td>${esc(r.street_name)}</td><td>${tm(r.created)}<div class="muted">${r.band}</div></td>
+      <td><span class="badge ${SB[r.status]}">${SL[r.status]}</span></td>
       <td><ul class="timeline">${r.events.map(e => `<li>${tm(e.ts)} · ${esc(e.text)}</li>`).join('')}</ul></td>
-      <td>${(NEXT[r.status] || []).map(n => `<button class="btn ${n === 'reopened' ? 'btn-ghost' : 'btn-teal'}" style="margin:2px"
-          onclick="setStatus(${r.id},'${n}')">${BTN[n]}</button>`).join('')}</td></tr>`).join('')
-    : '<tr><td colspan="8" class="muted">No reports yet. Residents report from the TrackHER app.</td></tr>';
-  document.getElementById('dashTickets').innerHTML = reports.slice(0, 4).map(r => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px">
-      <span><b>${tk(r)}</b> ${esc(r.category)}<br><span class="muted">${esc(r.street_name)}</span></span>
-      <span class="badge ${SB[r.status]}" style="align-self:center">${r.status.replace('_', ' ')}</span></div>`).join('') || 'No reports yet.';
+      <td>${(NEXT[r.status] || []).map(n => `<button class="btn ${n === 'reopened' ? 'btn-ghost' : 'btn-teal'}" style="margin:2px" onclick="setStatus(${r.id},'${n}')">${BTN[n]}</button>`).join('')}</td></tr>`).join('')
+    : '<tr><td colspan="8" class="muted">No reports here yet. Residents report from the TrackHER app.</td></tr>';
+  document.getElementById('dashTickets').innerHTML = reports.slice(0, 5).map(r => `<tr><td>${tk(r)}</td><td>${esc(r.category)}</td>
+      <td>${esc(r.street_name)}</td><td><span class="badge ${SB[r.status]}">${SL[r.status]}</span></td></tr>`).join('')
+    || '<tr><td colspan="4" class="muted">No reports yet.</td></tr>';
+  const openR = reports.filter(r => r.status !== 'confirmed');
+  document.getElementById('dashStepper').innerHTML = openR.length ? stepper(openR[0]) : 'No open repairs.';
+  document.getElementById('rtName').textContent = openR.length ? `${tk(openR[0])} · ${openR[0].category} · ${openR[0].street_name}` : '';
+  document.getElementById('repairList').innerHTML = openR.length ? openR.map(r => `<div style="border-bottom:1px solid var(--line);padding:10px 0">
+      <b>${tk(r)} · ${esc(r.category)}</b> <span class="muted">${esc(r.street_name)}</span> <span class="badge ${SB[r.status]}">${SL[r.status]}</span>
+      ${stepper(r)}${(NEXT[r.status] || []).map(n => `<button class="btn ${n === 'reopened' ? 'btn-ghost' : 'btn-teal'}" style="margin:2px" onclick="setStatus(${r.id},'${n}')">${BTN[n]}</button>`).join('')}</div>`).join('') : 'No open repairs.';
   const done = reports.filter(r => r.status === 'confirmed');
-  document.getElementById('historyRows').innerHTML = done.length ? done.map(r => {
-    const conf = r.events.filter(e => e.text.startsWith('Residents confirmed')).pop();
-    const days = conf ? ((conf.ts - r.created) / 86400).toFixed(1) : '-';
-    return `<tr><td><b>${tk(r)}</b></td><td>${esc(r.category)}</td><td>${esc(r.street_name)}</td>
-      <td>${tm(r.created)}</td><td>${conf ? tm(conf.ts) : '-'}</td><td>${days}</td></tr>`; }).join('')
+  const conf = r => r.events.filter(e => e.text.startsWith('Residents confirmed')).pop();
+  document.getElementById('historyRows').innerHTML = done.length ? done.map(r => { const c = conf(r);
+    return `<tr><td><b>${tk(r)}</b></td><td>${esc(r.category)}</td><td>${esc(r.street_name)}</td><td>${tm(r.created)}</td>
+      <td>${c ? tm(c.ts) : '-'}</td><td>${c ? ((c.ts - r.created) / 86400).toFixed(1) : '-'}</td></tr>`; }).join('')
     : '<tr><td colspan="6" class="muted">No confirmed repairs yet.</td></tr>';
+  document.getElementById('dashHistory').innerHTML = done.slice(0, 5).map(r => { const c = conf(r);
+    return `<tr><td>${c ? tm(c.ts) : '-'}</td><td>${esc(r.category)}</td><td>${esc(r.street_name)}</td><td><span class="badge b-green">Confirmed</span></td></tr>`; }).join('')
+    || '<tr><td colspan="4" class="muted">No confirmed repairs yet.</td></tr>';
+  const log = reports.flatMap(r => r.events.map(e => ({ ...e, t: tk(r) }))).sort((a, b) => b.ts - a.ts).slice(0, 60);
+  document.getElementById('auditLog').innerHTML = log.map(e => `<li>${tm(e.ts)} · <b>${e.t}</b> · ${esc(e.text)}</li>`).join('') || '<li>No activity yet.</li>';
   if (data) draw();
 }
 async function setStatus(id, status) {
   await fetch(`/api/reports/${id}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
   loadTickets();
 }
+document.querySelectorAll('#tFilter button').forEach(b => b.onclick = () => {
+  tfilter = b.dataset.f; document.querySelectorAll('#tFilter button').forEach(x => x.classList.toggle('on', x === b)); loadTickets(); });
 
 // ---------- budget planner ----------
 function plan() {
   const budget = Number(document.getElementById('budget').value) || 0;
+  document.getElementById('budget2').value = budget;
   let best = { gain: -1, cost: 0, set: [] };
   const n = Math.min(projects.length, 12);
   for (let mask = 0; mask < (1 << n); mask++) {
@@ -257,23 +313,30 @@ function plan() {
   }
   picked = new Set(best.set);
   document.getElementById('projects').innerHTML = projects.map(p => `<div class="proj ${picked.has(p.project_id) ? 'pick' : ''}">
-      <b>${picked.has(p.project_id) ? '' : ''}${esc(p.name.split(':')[0])}</b>${esc(p.street_name)}
+      <b>${picked.has(p.project_id) ? '✔ ' : ''}${esc(p.name.split(':')[0])}</b>${esc(p.street_name)}
       <div class="muted">₹${p.cost_rupees.toLocaleString('en-IN')} · night ${p.score_before} → ${p.score_after}</div>
       <span class="badge b-teal">+${p.gain} pts</span></div>`).join('') || '<div class="muted">No repair options: run tools/build_zones.py</div>';
   const names = best.set.map(id => projects.find(p => p.project_id === id)?.name.split(':')[0]).join(' + ');
-  document.getElementById('rec').innerHTML = best.set.length
-    ? `<b>${esc(names)}</b><div class="muted">${best.set.join(' + ')}</div><div style="margin-top:6px">Total cost <b>₹${best.cost.toLocaleString('en-IN')}</b></div>
-       <div>Estimated gain <b>+${best.gain} points</b> across ${best.set.length} street(s)</div>`
-    : 'Nothing fits this budget.';
+  const txt = best.set.length ? `<b>Recommended: ${esc(names)}</b><div class="muted">${best.set.join(' + ')}</div>
+      <div style="margin-top:6px">Total cost <b>₹${best.cost.toLocaleString('en-IN')}</b> · estimated gain <b>+${best.gain} points</b> across ${best.set.length} street(s)</div>` : 'Nothing fits this budget.';
+  document.getElementById('rec').innerHTML = txt; document.getElementById('dashPlan').innerHTML = txt;
   const pct = budget ? Math.round(100 * best.cost / budget) : 0;
   document.getElementById('donut').style.background = `conic-gradient(var(--teal) ${pct * 3.6}deg, #e2e8f0 0)`;
   document.getElementById('donutTxt').textContent = pct + '%';
   document.getElementById('donutNote').textContent = `Used ₹${best.cost.toLocaleString('en-IN')} · Remaining ₹${Math.max(0, budget - best.cost).toLocaleString('en-IN')}`;
-  document.getElementById('dashPlan').innerHTML = best.set.length
-    ? `Budget ₹${budget.toLocaleString('en-IN')} → <b>${esc(names)}</b> · +${best.gain} pts` : 'Nothing fits this budget.';
   if (data) draw();
 }
 document.getElementById('budget').oninput = plan;
+
+// ---------- settings ----------
+async function changePw() {
+  const m = document.getElementById('pwMsg'), np = document.getElementById('np').value;
+  if (np !== document.getElementById('np2').value) { m.className = 'bad'; m.textContent = 'New passwords do not match'; return; }
+  const r = await _fetch('/api/staff/password', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ old_password: document.getElementById('op').value, new_password: np }) });
+  const d = await r.json().catch(() => ({}));
+  m.className = r.ok ? 'ok' : 'bad'; m.textContent = r.ok ? 'Password updated' : (d.detail || 'Failed');
+}
 
 // ---------- start ----------
 async function load() {
@@ -285,11 +348,11 @@ async function load() {
   const centre = data.areas.length ? data.areas[0].centre : [13.0108, 80.2354];
   dmap.setView(centre, 15); mmap.setView(centre, 15);
   sel.onchange = () => { const a = data.areas[sel.value]; dmap.setView(a.centre, 15); mmap.setView(a.centre, 15); };
-  document.getElementById('sub').textContent = data.areas.length
-    ? `${data.streets.length} streets · OpenStreetMap data from ${data.areas.map(a => a.generated).join(', ')}` : 'No street data yet: run tools/build_zones.py';
+  document.getElementById('lastData').textContent = data.areas.length ? data.areas.map(a => a.generated.split(' ')[0]).join(', ') : '-';
+  document.getElementById('sub').textContent = `Monitor · Plan · Repair · Verify · ${data.streets.length} streets mapped`;
   plan(); await loadTickets(); draw();
 }
-load(); setInterval(() => loadTickets().catch(console.log), 5000);
+load(); setInterval(() => loadTickets().catch(console.log), 6000);
 </script>
 </body>
 </html>

@@ -732,6 +732,51 @@ def staff_logout(request: Request, response: Response):
     return {"ok": True}
 
 
+class PasswordChange(BaseModel):
+    old_password: str
+    new_password: str
+
+
+@app.post("/api/staff/password")
+def staff_password(x: PasswordChange, request: Request):
+    """Change your own password (Settings page)."""
+    s = auth.current_staff(request)
+    if not s:
+        raise HTTPException(401, "Please log in")
+    if len(x.new_password) < 8:
+        raise HTTPException(400, "New password must be at least 8 characters")
+    try:
+        auth.staff_login(s["username"], x.old_password, request.client.host if request.client else "")
+    except HTTPException:
+        raise HTTPException(400, "Current password is wrong")
+    auth.set_password(s["username"], s["role"], x.new_password)
+    return {"ok": True}
+
+
+@app.get("/api/heat")
+def heat(request: Request):
+    """Heatmap points: police see alert/incident locations, city sees reports + low-score streets."""
+    s = auth.current_staff(request)
+    if not s:
+        raise HTTPException(401, "Please log in")
+    pts = []
+    with db() as c:
+        if s["role"] == "police":
+            for r in c.execute("SELECT lat, lon, stage, type FROM incidents"):
+                pts.append([r["lat"], r["lon"], 1.0 if r["stage"] >= 2 else 0.6])
+        else:
+            for r in c.execute("SELECT lat, lon FROM reports WHERE status!='confirmed'"):
+                pts.append([r["lat"], r["lon"], 0.8])
+    _, streets = load_zones()
+    band = current_band()
+    for st in streets:
+        sc = st["bands"][band]["score"]
+        if sc < 40:
+            m = st["coords"][len(st["coords"]) // 2]
+            pts.append([m[0], m[1], round((40 - sc) / 40 * 0.7, 2)])
+    return {"band": band, "points": pts}
+
+
 @app.get("/api/staff/me")
 def staff_me(request: Request):
     s = auth.current_staff(request)
