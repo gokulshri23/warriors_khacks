@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TrackHER · City Administration</title>
 <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
-<link rel="stylesheet" href="/lib/theme.css">
+<link rel="stylesheet" href="/lib/theme.css?v=15">
 <style>
   .detail .row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 13px; }
   .bar { height: 7px; border-radius: 4px; background: #e2e8f0; margin: 2px 0 6px; } .bar div { height: 100%; border-radius: 4px; background: var(--teal2); }
@@ -34,14 +34,14 @@
   <aside class="side">
     <div class="brand"><div class="logo">T</div><div><b>Track<span>HER</span></b><small>City Administration</small></div></div>
     <nav class="nav">
-      <a data-page="dash" class="on"><svg><use href="#i-home"/></svg>Dashboard</a>
-      <a data-page="map"><svg><use href="#i-chart"/></svg>Street Safety Monitoring</a>
-      <a data-page="tickets"><svg><use href="#i-alert"/></svg>Complaints</a>
-      <a data-page="budget"><svg><use href="#i-wallet"/></svg>Budget Planner</a>
-      <a data-page="repair"><svg><use href="#i-wrench"/></svg>Repair Tracking</a>
-      <a data-page="history"><svg><use href="#i-history"/></svg>Audit History</a>
-      <a data-page="settings"><svg><use href="#i-gear"/></svg>Settings</a>
-      <a onclick="logout()"><svg><use href="#i-out"/></svg>Logout</a>
+      <a data-page="dash" class="on"><svg width="18" height="18" style="width:18px;height:18px;flex:none"><use href="#i-home"/></svg>Dashboard</a>
+      <a data-page="map"><svg width="18" height="18" style="width:18px;height:18px;flex:none"><use href="#i-chart"/></svg>Street Safety Monitoring</a>
+      <a data-page="tickets"><svg width="18" height="18" style="width:18px;height:18px;flex:none"><use href="#i-alert"/></svg>Complaints</a>
+      <a data-page="budget"><svg width="18" height="18" style="width:18px;height:18px;flex:none"><use href="#i-wallet"/></svg>Budget Planner</a>
+      <a data-page="repair"><svg width="18" height="18" style="width:18px;height:18px;flex:none"><use href="#i-wrench"/></svg>Repair Tracking</a>
+      <a data-page="history"><svg width="18" height="18" style="width:18px;height:18px;flex:none"><use href="#i-history"/></svg>Audit History</a>
+      <a data-page="settings"><svg width="18" height="18" style="width:18px;height:18px;flex:none"><use href="#i-gear"/></svg>Settings</a>
+      <a onclick="logout()"><svg width="18" height="18" style="width:18px;height:18px;flex:none"><use href="#i-out"/></svg>Logout</a>
     </nav>
     <div class="foot">
       <div class="officer"><div class="av" id="av">C</div><div><b id="who" style="color:#fff">City officer</b><div class="online">● Online</div></div></div>
@@ -268,7 +268,7 @@ async function loadTickets() {
       <td><b>${tk(r)}</b></td><td>${hasPhoto(r) ? `<img class="thumb" src="/api/reports/${r.id}/photo" onclick="showPhoto(${r.id})">` : '<span class="muted">—</span>'}</td>
       <td>${esc(r.category)}${r.note ? `<div class="muted">“${esc(r.note)}”</div>` : ''}</td><td>${esc(r.street_name)}</td><td>${tm(r.created)}<div class="muted">${r.band}</div></td>
       <td><span class="badge ${SB[r.status]}">${SL[r.status]}</span></td>
-      <td><ul class="timeline">${r.events.map(e => `<li>${tm(e.ts)} · ${esc(e.text)}</li>`).join('')}</ul></td>
+      <td><ul class="timeline">${r.events.slice(-6).map(e => `<li>${tm(e.ts)} · ${esc(e.text)}</li>`).join('')}</ul></td>
       <td>${(NEXT[r.status] || []).map(n => `<button class="btn ${n === 'reopened' ? 'btn-ghost' : 'btn-teal'}" style="margin:2px" onclick="setStatus(${r.id},'${n}')">${BTN[n]}</button>`).join('')}</td></tr>`).join('')
     : '<tr><td colspan="8" class="muted">No reports here yet. Residents report from the TrackHER app.</td></tr>';
   document.getElementById('dashTickets').innerHTML = reports.slice(0, 5).map(r => `<tr><td>${tk(r)}</td><td>${esc(r.category)}</td>
