@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrackHER Control Room (Simulated)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; }
+  header { display: flex; align-items: center; justify-content: space-between;
+           padding: 10px 16px; background: #1e1b4b; }
+  header h1 { margin: 0; font-size: 20px; }
+  .sim { background: #f59e0b; color: #111; font-weight: 700; padding: 4px 10px; border-radius: 6px; }
+  main { display: grid; grid-template-columns: 1fr 380px; height: calc(100vh - 52px); }
+  #map { height: 100%; }
+  aside { overflow-y: auto; padding: 12px; background: #111827; }
+  aside h2 { font-size: 15px; margin: 8px 0; color: #94a3b8; text-transform: uppercase; }
+  .card { border-radius: 10px; padding: 10px; margin-bottom: 10px; background: #1f2937;
+          border-left: 6px solid #64748b; }
+  .card.stage1 { border-left-color: #f59e0b; }
+  .card.stage2 { border-left-color: #ef4444; }
+  .card.lost { border-left-color: #94a3b8; }
+  .card.resolved { opacity: .5; }
+  .card b { font-size: 15px; }
+  .meta { font-size: 13px; color: #cbd5e1; margin: 4px 0; }
+  .events { font-size: 12px; color: #94a3b8; margin: 6px 0; padding-left: 16px; }
+  button { border: 0; border-radius: 6px; padding: 6px 12px; font-weight: 700; cursor: pointer; margin-right: 6px; }
+  .ack { background: #f59e0b; } .res { background: #22c55e; }
+  .user { font-size: 13px; padding: 6px 0; border-bottom: 1px solid #1f2937; }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; color: #111; }
+  .z-secure { background: #22c55e; } .z-caution, .z-unverified { background: #f59e0b; }
+  .z-high_risk { background: #ef4444; } .z-saved_place { background: #60a5fa; }
+  .z-lost { background: #94a3b8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TrackHER Control Room</h1>
+  <span class="sim">SIMULATED · test responder · not connected to 112</span>
+</header>
+<main>
+  <div id="map"></div>
+  <aside>
+    <h2>Incidents</h2>
+    <div id="incidents"><div class="meta">No incidents.</div></div>
+    <h2>Monitored users</h2>
+    <div id="users"></div>
+  </aside>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([10.8070, 78.6890], 15);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+
+const ZONE_COLOR = { secure: '#22c55e', caution: '#f59e0b', unverified: '#f59e0b',
+                     high_risk: '#ef4444', saved_place: '#60a5fa' };
+const ZONE_NAME = { secure: 'Secure Zone', caution: 'Caution Zone', unverified: 'Unverified Zone',
+                    high_risk: 'High-Risk Zone', saved_place: 'Saved place' };
+const markers = {};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+let openStages = {};  // user_id -> highest open incident stage
+
+async function refreshUsers() {
+  const users = await (await fetch('/api/live')).json();
+  const list = [];
+  for (const u of users) {
+    const lost = u.state === 'lost_contact';
+    const stage = openStages[u.user_id];
+    // outline = zone; fill = alert state
+    const fill = stage === 2 ? '#ef4444' : stage === 1 && !lost ? '#f59e0b' : lost ? '#94a3b8' : '#0f172a';
+    const style = { radius: 10, color: ZONE_COLOR[u.zone] || '#94a3b8', weight: 4,
+                    fillColor: fill, fillOpacity: 0.9 };
+    const label = `<b>${esc(u.name)}</b><br>${ZONE_NAME[u.zone] || esc(u.zone)}<br>` +
+                  `Battery ${u.battery}%<br>Last seen ${u.seconds_ago}s ago` + (lost ? '<br><b>LOST CONTACT</b>' : '');
+    if (!markers[u.user_id]) markers[u.user_id] = L.circleMarker([u.lat, u.lon], style).addTo(map);
+    markers[u.user_id].setLatLng([u.lat, u.lon]).setStyle(style).bindPopup(label);
+    const tag = lost ? '<span class="tag z-lost">LOST CONTACT</span>'
+                     : `<span class="tag z-${esc(u.zone)}">${ZONE_NAME[u.zone] || esc(u.zone)}</span>`;
+    list.push(`<div class="user"><b>${esc(u.name)}</b> ${tag}<br>battery ${u.battery}% · seen ${u.seconds_ago}s ago</div>`);
+  }
+  document.getElementById('users').innerHTML = list.join('') || '<div class="meta">Nobody monitored right now.</div>';
+}
+
+async function refreshIncidents() {
+  const incs = await (await fetch('/api/incidents')).json();
+  openStages = {};
+  const html = incs.map(i => {
+    if (i.status !== 'resolved') openStages[i.user_id] = Math.max(openStages[i.user_id] || 0, i.stage);
+    const cls = i.status === 'resolved' ? 'resolved' : i.type === 'lost_contact' ? 'lost' : 'stage' + i.stage;
+    const title = i.type === 'lost_contact' ? 'Lost contact' : esc(i.type);
+    const buttons = i.status === 'resolved' ? '' :
+      (i.status === 'open' ? `<button class="ack" onclick="act(${i.id},'ack')">Acknowledge</button>` : '') +
+      `<button class="res" onclick="act(${i.id},'resolve')">Resolve</button>`;
+    return `<div class="card ${cls}">
+      <b>${title}: ${esc(i.name)}</b>
+      <div class="meta">${ZONE_NAME[i.zone] || esc(i.zone)} · ${clock(i.created)} · ${esc(i.status.toUpperCase())}</div>
+      <div class="meta"><a style="color:#93c5fd" target="_blank" href="https://maps.google.com/?q=${i.lat},${i.lon}">Last location</a></div>
+      <ul class="events">${i.events.map(e => `<li>${clock(e.ts)} · ${esc(e.text)}</li>`).join('')}</ul>
+      ${buttons}</div>`;
+  }).join('');
+  document.getElementById('incidents').innerHTML = html || '<div class="meta">No incidents.</div>';
+}
+
+async function act(id, action) {
+  await fetch(`/api/incidents/${id}/${action}`, { method: 'POST' });
+  tick();
+}
+
+async function tick() {
+  try { await refreshIncidents(); await refreshUsers(); } catch (e) { console.log(e); }
+}
+tick();
+setInterval(tick, 3000);
+</script>
+</body>
+</html>
