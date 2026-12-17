@@ -28,6 +28,11 @@
   .bar { height: 8px; border-radius: 4px; background: #334155; margin-top: 3px; }
   .bar div { height: 100%; border-radius: 4px; }
   .muted { color: #94a3b8; font-size: 12px; }
+  .tk { border-bottom: 1px solid #334155; padding: 7px 0; }
+  .st { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; background: #64748b; color: #fff; }
+  .st.flagged, .st.reopened { background: #dc2626; } .st.reviewed, .st.in_repair { background: #d97706; }
+  .st.fixed { background: #2563eb; } .st.confirmed { background: #16a34a; }
+  .tk button { font-size: 11px; padding: 3px 7px; margin: 3px 3px 0 0; border: 0; border-radius: 4px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -49,6 +54,9 @@
 
     <h2>Street details</h2>
     <div id="detail" class="box muted">Click a street on the map.</div>
+
+    <h2>Street reports · tickets</h2>
+    <div id="tickets" class="box muted">No reports yet. Residents report from the TrackHER app.</div>
 
     <h2>Budget planner (night safety)</h2>
     <div class="box">
@@ -113,7 +121,9 @@ function showDetail(s) {
     <div class="row"><span>Visibility</span><span>${f.visibility}/10</span></div>${bar(f.visibility)}
     <div class="row"><span>Distance to police / hospital</span><span>${f.help_km} km</span></div>
     <div class="muted" style="margin-top:6px">lit tag: ${esc(s.lit_tag)} · street lamps mapped: ${s.lamps} ·
-      places nearby: ${s.places_nearby} · user reports: ${s.reports}<br>
+      places nearby: ${s.places_nearby} · open reports: ${s.reports}<br>
+      ${Object.keys(s.ratings || {}).length ? 'User ratings: ' + Object.entries(s.ratings).map(([b, r]) =>
+         `${b} ${r.count}× (avg ${r.avg}/3)`).join(' · ') + '<br>' : ''}
       Source: ${esc(s.source)} · confidence: ${esc(s.confidence)}</div>`;
 }
 
@@ -139,6 +149,38 @@ function plan() {
 }
 document.getElementById('budget').oninput = plan;
 
+// ---------- tickets (T28-T32) ----------
+const NEXT = { submitted: ['reviewed'], flagged: ['reviewed'], reviewed: ['in_repair'], in_repair: ['fixed'],
+               fixed: ['confirmed', 'reopened'], reopened: ['reviewed'], confirmed: [] };
+const BTN = { reviewed: 'Review', in_repair: 'Start repair', fixed: 'Mark fixed',
+              confirmed: 'Resident: confirm fix', reopened: 'Resident: reopen' };
+let reportMarkers = [];
+async function loadTickets() {
+  const reps = await (await fetch('/api/reports')).json();
+  reportMarkers.forEach(m => map.removeLayer(m)); reportMarkers = [];
+  for (const r of reps) {
+    const m = L.circleMarker([r.lat, r.lon], { radius: 7, color: '#fff', weight: 2,
+      fillColor: r.status === 'confirmed' ? '#16a34a' : r.status === 'flagged' || r.status === 'reopened' ? '#dc2626' : '#a78bfa',
+      fillOpacity: 1 }).addTo(map).bindTooltip(`${r.ticket} · ${esc(r.category)}`);
+    reportMarkers.push(m);
+  }
+  const t = document.getElementById('tickets');
+  if (!reps.length) return;
+  t.className = 'box';
+  t.innerHTML = reps.map(r => `<div class="tk">
+      <b>${r.ticket}</b> <span class="st ${r.status}">${r.status.replace('_', ' ').toUpperCase()}</span><br>
+      ${esc(r.category)} · ${esc(r.street_name)} · ${r.band}${r.note ? '<br><span class="muted">“' + esc(r.note) + '”</span>' : ''}
+      <div class="muted">${r.events.map(e => new Date(e.ts * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + ' ' + esc(e.text)).join('<br>')}</div>
+      ${(NEXT[r.status] || []).map(n => `<button onclick="setStatus(${r.id}, '${n}')">${BTN[n]}</button>`).join('')}
+    </div>`).join('');
+}
+async function setStatus(id, status) {
+  await fetch(`/api/reports/${id}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                              body: JSON.stringify({ status }) });
+  loadTickets();
+}
+setInterval(loadTickets, 5000);
+
 async function load() {
   data = await (await fetch('/api/zones')).json();
   projects = await (await fetch('/api/projects')).json();
@@ -148,6 +190,7 @@ async function load() {
   if (data.areas.length) map.setView(data.areas[0].centre, 15); else map.setView([13.0108, 80.2354], 15);
   setBand(data.current_band);
   plan();
+  loadTickets();
 }
 load();
 </script>

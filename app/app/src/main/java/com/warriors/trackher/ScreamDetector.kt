@@ -61,6 +61,10 @@ class ScreamDetector(private val ctx: Context, private val onScream: () -> Unit)
         }
     }
 
+    private val labels: List<String> by lazy {
+        try { ctx.assets.open("yamnet_labels.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
+    }
+
     private fun loop() {
         val interpreter = try {
             Interpreter(loadModel())
@@ -116,6 +120,13 @@ class ScreamDetector(private val ctx: Context, private val onScream: () -> Unit)
 
                 interpreter.run(window, output)
                 val s = output[0]
+                // what the AI hears most right now (for testing / demo)
+                var top = 0
+                for (i in s.indices) if (s[i] > s[top]) top = i
+                var sumSq = 0.0
+                for (i in 0 until HOP) sumSq += (chunk[i] / 32768.0) * (chunk[i] / 32768.0)
+                val level = Math.sqrt(sumSq / HOP)
+                val hearing = "${labels.getOrElse(top) { "sound #$top" }} ${"%.2f".format(s[top])}"
                 val score = maxOf(s[SCREAMING], s[YELL], s[SHOUT] * 0.8f)
                 if (score > bestRecent) bestRecent = score
                 positives = if (score >= THRESHOLD) positives + 1 else 0
@@ -128,8 +139,8 @@ class ScreamDetector(private val ctx: Context, private val onScream: () -> Unit)
                     lastReadout = now
                     onScream()
                 } else if (now - lastReadout > 1_000) {
-                    prefs.micReadout = "Mic (on-device AI): scream score ${"%.2f".format(bestRecent)} " +
-                        "(needs ${"%.2f".format(THRESHOLD)} twice) · audio never saved"
+                    prefs.micReadout = "Mic (on-device AI): hearing $hearing · loudness ${"%.3f".format(level)} · " +
+                        "scream score ${"%.2f".format(bestRecent)} (needs ${"%.2f".format(THRESHOLD)} twice) · audio never saved"
                     bestRecent = 0f
                     lastReadout = now
                 }

@@ -141,6 +141,7 @@ class TrackerService : Service(), LocationListener {
         Zone.fromKey(prefs.zoneOverride) ?: ZoneMap.zoneAt(loc.latitude, loc.longitude)
 
     private var lastMapUpdate = 0L
+    private var lastRiskyLoc: Location? = null
 
     /** Download the newest street map (every 30 min, and at start). */
     private fun refreshZoneMap() {
@@ -164,6 +165,12 @@ class TrackerService : Service(), LocationListener {
             return
         }
         val zone = currentZone(loc)
+        // 1-tap rating when she LEAVES a risky street
+        val wasRisky = lastZone == Zone.CAUTION || lastZone == Zone.HIGH_RISK || lastZone == Zone.UNVERIFIED
+        if (wasRisky && (zone == Zone.SECURE || zone == Zone.SAVED_PLACE)) {
+            lastRiskyLoc?.let { RatingPrompt.show(this, it.latitude, it.longitude) }
+        }
+        if (zone == Zone.CAUTION || zone == Zone.HIGH_RISK || zone == Zone.UNVERIFIED) lastRiskyLoc = loc
         prefs.currentZoneKey = zone.key
         prefs.currentZone = if (prefs.zoneOverride == "auto")
             "${zone.label} · ${ZoneMap.bandName()} map · ${ZoneMap.streetCount} streets loaded"

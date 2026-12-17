@@ -83,6 +83,8 @@ fun HomeScreen() {
     var micText by remember { mutableStateOf(prefs.micReadout) }
     var serviceRunning by remember { mutableStateOf(TrackerService.running) }
     var mapText by remember { mutableStateOf("") }
+    var reportCategory by remember { mutableStateOf("Dark street / broken light") }
+    var reportNote by remember { mutableStateOf("") }
     var presses by remember { mutableStateOf(prefs.powerPresses.toString()) }
 
     // If protection was ON but Android stopped the service (e.g. after reinstall), start it again.
@@ -216,8 +218,54 @@ fun HomeScreen() {
             }
         }
 
+        // ----- Report a street problem (T28) -----
         Spacer(Modifier.height(8.dp))
-        Text("Demo triggers (until sensors are added)", fontWeight = FontWeight.Bold)
+        Text("Report a street problem (anonymous)", fontWeight = FontWeight.Bold)
+        listOf("Dark street / broken light", "Isolated / no people around", "Blocked view / bushes / walls",
+            "Broken or missing footpath", "Harassment hotspot", "Other").forEach { cat ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = reportCategory == cat, onClick = { reportCategory = cat })
+                Text(cat)
+            }
+        }
+        OutlinedTextField(value = reportNote, onValueChange = { reportNote = it.take(300) },
+            label = { Text("Short note (optional)") }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = {
+            val lat = prefs.lastLat; val lon = prefs.lastLon
+            if (lat == null || lon == null) {
+                Toast.makeText(context, "Location not known yet: start protection first", Toast.LENGTH_LONG).show()
+            } else {
+                val body = org.json.JSONObject().put("lat", lat).put("lon", lon)
+                    .put("category", reportCategory).put("note", reportNote).toString()
+                val url = prefs.serverUrl + "/api/reports"
+                Thread {
+                    val ticket = try {
+                        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                        conn.requestMethod = "POST"; conn.doOutput = true
+                        conn.connectTimeout = 5000; conn.readTimeout = 5000
+                        conn.setRequestProperty("Content-Type", "application/json")
+                        conn.outputStream.use { it.write(body.toByteArray()) }
+                        val reply = conn.inputStream.bufferedReader().use { it.readText() }
+                        conn.disconnect()
+                        org.json.JSONObject(reply).optString("ticket", "")
+                    } catch (e: Exception) { "" }
+                    if (ticket.isEmpty()) AlertManager.queueForLater(context, "/api/reports", body)
+                    (context as? android.app.Activity)?.runOnUiThread {
+                        Toast.makeText(context,
+                            if (ticket.isNotEmpty()) "Report sent: ticket $ticket" else "No connection: saved, will send later",
+                            Toast.LENGTH_LONG).show()
+                    }
+                }.start()
+                reportNote = ""
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Send report") }
+
+        Spacer(Modifier.height(8.dp))
+        Text("Demo triggers", fontWeight = FontWeight.Bold)
+        OutlinedButton(onClick = {
+            val lat = prefs.lastLat; val lon = prefs.lastLon
+            if (lat != null && lon != null) RatingPrompt.show(context, lat, lon)
+        }, modifier = Modifier.fillMaxWidth()) { Text("Demo: ask \"How safe did that street feel?\"") }
         OutlinedButton(onClick = { AlertManager.requestCheckIn(context, "no_reply") },
             modifier = Modifier.fillMaxWidth()) { Text("Demo: Risk 40-69 → \"Are you OK?\"") }
         OutlinedButton(onClick = { AlertManager.raiseStage2(context, "high_risk_points") },

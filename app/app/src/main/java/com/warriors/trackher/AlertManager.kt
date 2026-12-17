@@ -205,6 +205,21 @@ object AlertManager {
         return ok
     }
 
+    /** Send to the server in the background; if offline, keep it and send later. */
+    fun postLater(context: Context, path: String, json: String) {
+        val ctx = context.applicationContext
+        val url = Prefs(ctx).serverUrl + path
+        worker.execute { postOrQueue(ctx, url, json) }
+    }
+
+    /** Keep a message to send when the connection is back. */
+    fun queueForLater(context: Context, path: String, json: String) = synchronized(this) {
+        val prefs = Prefs(context)
+        val q = JSONArray(prefs.queue)
+        q.put(JSONObject().put("url", prefs.serverUrl + path).put("body", json))
+        prefs.queue = q.toString()
+    }
+
     /** Called after a successful heartbeat: sends everything that waited offline (T25). */
     fun flushQueue(context: Context) {
         val ctx = context.applicationContext

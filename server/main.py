@@ -58,6 +58,18 @@ def init_db():
             lat REAL, lon REAL, zone TEXT,
             created REAL, updated REAL
         );
+        CREATE TABLE IF NOT EXISTS reports (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            street_id TEXT, street_name TEXT, category TEXT, note TEXT,
+            lat REAL, lon REAL, band TEXT, status TEXT, created REAL, updated REAL
+        );
+        CREATE TABLE IF NOT EXISTS report_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, report_id INTEGER, ts REAL, text TEXT
+        );
+        CREATE TABLE IF NOT EXISTS ratings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            street_id TEXT, rating INTEGER, band TEXT, lat REAL, lon REAL, ts REAL
+        );
         CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             incident_id INTEGER, ts REAL, text TEXT
@@ -336,10 +348,127 @@ def score_of(lighting, crowd, visibility, help_km):
     return round(10 * (0.35 * lighting + 0.30 * crowd + 0.20 * visibility + 0.15 * help_score))
 
 
+def nearest_street(lat, lon, streets, max_m=60):
+    """Nearest mapped street to a point (metres), or None."""
+    import math
+    best, best_d = None, max_m
+    kx = 111320 * math.cos(math.radians(lat))
+    for st in streets:
+        c = st["coords"]
+        for i in range(len(c) - 1):
+            ax, ay = (c[i][1] - lon) * kx, (c[i][0] - lat) * 110540
+            bx, by = (c[i + 1][1] - lon) * kx, (c[i + 1][0] - lat) * 110540
+            dx, dy = bx - ax, by - ay
+            l2 = dx * dx + dy * dy
+            t = 0 if l2 == 0 else max(0, min(1, -(ax * dx + ay * dy) / l2))
+            d = math.hypot(ax + t * dx, ay + t * dy)
+            if d < best_d:
+                best, best_d = st, d
+    return best
+
+
 @app.get("/api/zones")
 def zones():
     areas, streets = load_zones()
+    with db() as c:
+        reps = {r["street_id"]: r["n"] for r in c.execute(
+            "SELECT street_id, COUNT(*) n FROM reports WHERE status NOT IN ('confirmed') GROUP BY street_id")}
+        rates = {}
+        for r in c.execute("SELECT street_id, band, COUNT(*) n, AVG(rating) a FROM ratings GROUP BY street_id, band"):
+            rates.setdefault(r["street_id"], {})[r["band"]] = {"count": r["n"], "avg": round(r["a"], 2)}
+    for st in streets:
+        st["reports"] = reps.get(st["id"], 0)
+        st["ratings"] = rates.get(st["id"], {})
     return {"current_band": current_band(), "areas": areas, "streets": streets}
+
+
+# ---------- street reports → tickets (T28-T32) and 1-tap ratings ----------
+
+REPORT_STATUSES = ["submitted", "flagged", "reviewed", "in_repair", "fixed", "confirmed", "reopened"]
+
+
+class Report(BaseModel):
+    lat: float
+    lon: float
+    category: str
+    note: str = ""
+
+
+@app.post("/api/reports")
+def new_report(r: Report):
+    """No name or phone number is stored: reports are anonymous."""
+    _, streets = load_zones()
+    st = nearest_street(r.lat, r.lon, streets)
+    now = time.time()
+    band = current_band()
+    with db() as c:
+        cur = c.execute(
+            "INSERT INTO reports (street_id, street_name, category, note, lat, lon, band, status, created, updated) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (st["id"] if st else "", st["name"] if st else "Unmapped place", r.category, r.note[:300],
+             r.lat, r.lon, band, "submitted", now, now))
+        rid = cur.lastrowid
+        c.execute("INSERT INTO report_events (report_id, ts, text) VALUES (?,?,?)",
+                  (rid, now, f"Submitted ({band}): {r.category}"))
+        # T29: 3 or more open reports on the same street → flag for review
+        if st:
+            n = c.execute("SELECT COUNT(*) FROM reports WHERE street_id=? AND status IN "
+                          "('submitted','flagged','reopened')", (st["id"],)).fetchone()[0]
+            if n >= 3:
+                for row in c.execute("SELECT id FROM reports WHERE street_id=? AND status='submitted'",
+                                     (st["id"],)).fetchall():
+                    c.execute("UPDATE reports SET status='flagged', updated=? WHERE id=?", (now, row["id"]))
+                    c.execute("INSERT INTO report_events (report_id, ts, text) VALUES (?,?,?)",
+                              (row["id"], now, f"Flagged for review: {n} reports on this street"))
+    return {"ok": True, "ticket": f"TKT-{rid:04d}", "street": st["name"] if st else None}
+
+
+@app.get("/api/reports")
+def list_reports():
+    with db() as c:
+        rows = c.execute("SELECT * FROM reports ORDER BY (status='confirmed'), updated DESC LIMIT 100").fetchall()
+        out = []
+        for r in rows:
+            ev = c.execute("SELECT ts, text FROM report_events WHERE report_id=? ORDER BY ts", (r["id"],)).fetchall()
+            out.append(dict(r) | {"ticket": f"TKT-{r['id']:04d}", "events": [dict(e) for e in ev]})
+    return out
+
+
+class StatusChange(BaseModel):
+    status: str
+
+
+@app.post("/api/reports/{rid}/status")
+def report_status(rid: int, x: StatusChange):
+    if x.status not in REPORT_STATUSES:
+        raise HTTPException(400, "unknown status")
+    now = time.time()
+    labels = {"reviewed": "Reviewed by city officer", "in_repair": "Repair started",
+              "fixed": "Marked fixed, waiting for residents to confirm",
+              "confirmed": "Residents confirmed the fix", "reopened": "Reopened: residents say it is not fixed"}
+    with db() as c:
+        if not c.execute("SELECT 1 FROM reports WHERE id=?", (rid,)).fetchone():
+            raise HTTPException(404, "report not found")
+        c.execute("UPDATE reports SET status=?, updated=? WHERE id=?", (x.status, now, rid))
+        c.execute("INSERT INTO report_events (report_id, ts, text) VALUES (?,?,?)",
+                  (rid, now, labels.get(x.status, x.status)))
+    return {"ok": True}
+
+
+class Rating(BaseModel):
+    lat: float
+    lon: float
+    rating: int  # 1 = felt unsafe, 2 = okay, 3 = felt safe
+
+
+@app.post("/api/ratings")
+def new_rating(r: Rating):
+    _, streets = load_zones()
+    st = nearest_street(r.lat, r.lon, streets)
+    with db() as c:
+        c.execute("INSERT INTO ratings (street_id, rating, band, lat, lon, ts) VALUES (?,?,?,?,?,?)",
+                  (st["id"] if st else "", max(1, min(3, r.rating)), current_band(), r.lat, r.lon, time.time()))
+    return {"ok": True, "street": st["name"] if st else None}
 
 
 @app.get("/api/zones/compact")
