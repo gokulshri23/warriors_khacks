@@ -46,6 +46,13 @@
             android:excludeFromRecents="true"
             android:theme="@style/Theme.TrackHer" />
 
+        <activity
+            android:name=".ZoneAlertActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.TrackHer" />
+
         <receiver
             android:name=".RatingReceiver"
             android:exported="false" />

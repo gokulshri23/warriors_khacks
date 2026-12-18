@@ -42,6 +42,7 @@ class TrackerService : Service(), LocationListener {
 
     private var lastLocation: Location? = null
     private var lastZone: Zone? = null
+    private var lastZoneAlertAt = 0L
     private var lastSentAt = 0L
     private lateinit var sensors: SafetySensors
     private var wakeLock: PowerManager.WakeLock? = null
@@ -198,6 +199,11 @@ class TrackerService : Service(), LocationListener {
         else "${zone.label} (demo override)"
         val now = System.currentTimeMillis()
         val zoneChanged = zone != lastZone
+        // Pop-up the moment she walks into a High-Risk street (not repeated within 1 minute)
+        if (zoneChanged && zone == Zone.HIGH_RISK && now - lastZoneAlertAt > 60_000) {
+            lastZoneAlertAt = now
+            showZoneAlert(prefs.streetName)
+        }
         val due = zone.heartbeatSec?.let { now - lastSentAt >= it * 1000L } ?: false
         if (zoneChanged || due) {
             lastZone = zone
@@ -256,8 +262,39 @@ class TrackerService : Service(), LocationListener {
     // ---------- notification ----------
 
     private fun createChannel() {
+        val nm = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(CHANNEL_ID, "TrackHER protection", NotificationManager.IMPORTANCE_LOW)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        nm.createNotificationChannel(channel)
+        val zoneChannel = NotificationChannel(ZONE_CHANNEL_ID, "High-Risk street warnings", NotificationManager.IMPORTANCE_HIGH)
+        zoneChannel.description = "Pop-up when you walk into a High-Risk street"
+        zoneChannel.enableVibration(true)
+        zoneChannel.vibrationPattern = longArrayOf(0, 400, 200, 400)
+        nm.createNotificationChannel(zoneChannel)
+    }
+
+    /** Full-screen pop-up (same way as "Are you OK?") + vibration when she enters a High-Risk street. */
+    private fun showZoneAlert(street: String) {
+        val intent = Intent(this, ZoneAlertActivity::class.java)
+            .putExtra("street", street)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pi = PendingIntent.getActivity(this, 2, intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val where = if (street.isNotBlank()) street else "This street"
+        val n = NotificationCompat.Builder(this, ZONE_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("High-Risk street: stay alert")
+            .setContentText("$where is High-Risk at this hour. TrackHER is watching closely.")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVibrate(longArrayOf(0, 400, 200, 400))
+            .setFullScreenIntent(pi, true)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        try {
+            getSystemService(NotificationManager::class.java).notify(ZONE_NOTIF_ID, n)
+        } catch (_: SecurityException) { /* notifications not allowed */ }
+        try { startActivity(intent) } catch (_: Exception) {}
     }
 
     private fun buildNotification(zoneText: String): Notification {
@@ -281,5 +318,7 @@ class TrackerService : Service(), LocationListener {
         @Volatile var running = false
         private const val CHANNEL_ID = "trackher_protection"
         private const val NOTIF_ID = 1
+        private const val ZONE_CHANNEL_ID = "trackher_zone_alert"
+        private const val ZONE_NOTIF_ID = 7
     }
 }
